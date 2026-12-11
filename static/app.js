@@ -2107,16 +2107,32 @@ const SP_ICON = {
   checking: spSvg('<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>'),
   done: spSvg('<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'),
   failed: spSvg('<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'),
+  news: spSvg('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>'),
 };
 let spDismissed = false, spTimer = 0, spRun = 0;
 const SP_SLOW_MS = 45000;                                      // after this the card says it is taking longer than usual
-function syncShow(state, title, sub) {
+function spList(list) {                                       // who has been listed: one button per name (text only, never markup), then "and N more"
+  const ul = $("#sp-list"); ul.textContent = "";
+  if (list) {
+    for (const it of list.items) {
+      const li = document.createElement("li"), b = document.createElement("button"), n = document.createElement("strong"), m = document.createElement("span");
+      b.type = "button"; b.className = "sp-item"; b.dataset.title = it.title; b.title = `Open ${it.title}`;
+      n.textContent = it.title;
+      m.textContent = [it.group, it.town, list.showRegion ? (it.rocu === "Unplaced" ? "region unknown" : it.rocu) : ""].filter(Boolean).join(" · ");
+      b.append(n, m); li.append(b); ul.append(li);
+    }
+    if (list.more > 0) { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.className = "sp-more"; b.textContent = `and ${list.more} more in UK Victims`; li.append(b); ul.append(li); }
+  }
+  ul.hidden = !ul.children.length;
+}
+function syncShow(state, title, sub, list) {
   clearTimeout(spTimer);
-  $("#sp-live").textContent = `${title}. ${sub}`;                // a screen reader hears it whether or not the card is on show
+  const base = state.split(" ")[0], names = list && list.items.length ? ` ${list.items.map((x) => x.title).join(", ")}.` : "";
+  $("#sp-live").textContent = `${title}. ${sub}${names}`;         // a screen reader hears it whether or not the card is on show
   if (spDismissed) return;
   syncpop.className = `syncpop ${state}`;
-  $("#sp-ic").innerHTML = SP_ICON[state === "slow" ? "checking" : state];
-  $("#sp-title").textContent = title; $("#sp-sub").textContent = sub;
+  $("#sp-ic").innerHTML = SP_ICON[state.includes("news") ? "news" : base === "slow" ? "checking" : base];
+  $("#sp-title").textContent = title; $("#sp-sub").textContent = sub; spList(list);
   syncpop.inert = document.body.classList.contains("modal-open");          // under a dialog it is part of the page behind it
   syncpop.hidden = false; document.body.classList.add("has-sync");
 }
@@ -2132,17 +2148,40 @@ $("#sp-x").addEventListener("click", () => {
   const back = spBack; spDismissed = true; syncHide();
   if (back && document.contains(back) && !back.closest("[inert]")) back.focus({ preventScroll: true });          // the focus does not drop to the top of the page
 });
-function syncFinish(h) {
+$("#sp-list").addEventListener("click", async (e) => {
+  const item = e.target.closest(".sp-item"), more = e.target.closest(".sp-more");
+  if (more) { syncHide(); showTab("victims", true); return; }
+  if (!item) return;
+  const titles = [...$("#sp-list").querySelectorAll(".sp-item")].map((x) => x.dataset.title);
+  syncHide();                                                              // it has done its job
+  try { const v = await fetchVictim(item.dataset.title); if (v) { setPaneList(titles, v.post_title); openVictim(v); } else toast("Could not find that breach any more."); } catch (err) { toast("Could not load the breach details: " + err.message); }
+});
+async function syncFinish(h, since, run) {
   const last = h.last_refresh && h.last_refresh.rl_victims_gb;
   if (!("last_refresh" in h)) syncShow("failed", "Could not check for new data", "The dashboard could not be reached, so this is the last data it loaded. It will try again when you press Refresh.");
   else if (h.errors && h.errors.rl_victims_gb) syncShow("failed", "Could not check for new data", `The data sources did not answer, so this is the last data we have${last ? ` (synced ${ago(last)})` : ""}. Try Refresh again in a few minutes.`);
-  else { syncShow("done", "Data is up to date", `Checked just now.${h.placing ? " New breaches are still being placed into regions." : ""}`); syncHideLater(4500); return; }
+  else {
+    let n = null;                                                          // who this check listed, for the region on the screen (or the whole UK)
+    if (since) { try { n = await api(`/api/scan/new?${new URLSearchParams({ since, region })}`); } catch (e) { n = null; } }
+    if (run !== undefined && run !== spRun) return;                       // a newer check started while we asked
+    const s = (c) => (c === 1 ? "" : "s"), where = region === "Unplaced" ? "with no region yet" : region ? `in ${region}` : "in the UK", t = n ? n.total : 0;
+    const bits = n ? [n.elsewhere > 0 ? `${n.elsewhere} new elsewhere in the UK` : "", n.unplaced > 0 ? `${n.unplaced} still being placed into a region` : ""].filter(Boolean) : [];
+    const also = bits.length ? ` Also: ${bits.join("; ")}.` : "";
+    if (t > 0) {
+      syncShow("done news", region ? `${t} new listing${s(t)} ${where}` : `${t} new UK listing${s(t)}`, `Just listed, newest first.${also}`, { items: n.items.slice(0, 5), more: t - Math.min(5, n.items.length), showRegion: !region });
+      syncHideLater(25000);
+    } else {
+      syncShow("done", "Data is up to date", `Checked just now.${n && bits.length ? ` No new listings ${where}.${also}` : ""}${h.placing ? " New breaches are still being placed into regions." : ""}`);
+      syncHideLater(bits.length ? 8000 : 4500);
+    }
+    return;
+  }
   syncHideLater(20000);
 }
 
 // ------------------------------------------------------------------ refresh policy
 // External feeds are fetched by the server only when the page is opened (if stale) or Refresh is pressed.
-async function waitForRefresh() {
+async function waitForRefresh(since) {                              // since: the server's own time when this check was asked for (from /api/open or /api/refresh)
   const run = ++spRun, t0 = Date.now(); let slow = false, h = {};
   spDismissed = false;
   syncShow("checking", "Checking for new data", "Looking for new breaches, news and alerts. The page updates by itself when it is done.");
@@ -2154,7 +2193,7 @@ async function waitForRefresh() {
   }
   if (run === spRun) {                                              // (a newer check, started meanwhile, owns the card)
     if (h.refreshing) { syncShow("slow", "Still checking", "This is taking much longer than usual. Reload the page in a few minutes to see the new data."); syncHideLater(20000); }          // we gave up waiting: never say "up to date" then
-    else syncFinish(h);
+    else await syncFinish(h, since, run);
   }
   return h;
 }
@@ -2178,8 +2217,9 @@ async function trackPlacing(force) {
 $("#refresh-now").addEventListener("click", async () => {
   const btn = $("#refresh-now");
   btn.disabled = true; btn.classList.add("spinning");
-  try { await api("/api/refresh", { method: "POST" }); } catch (err) { toast(err.message || "Refresh failed"); }
-  await waitForRefresh();
+  let since = "";
+  try { since = (await api("/api/refresh", { method: "POST" })).now; } catch (err) { toast(err.message || "Refresh failed"); }
+  await waitForRefresh(since);
   btn.disabled = false; btn.classList.remove("spinning");
   refreshCurrent(); loadTicker(); trackPlacing(true);
 });
@@ -2280,12 +2320,12 @@ async function init() {
   setTitle();
   $("#usermenu").title = `Account: ${ME.username}`;
   // record this visit first so "new since your last visit" is measured against the previous one
-  let refreshing = false;
-  try { const o = await api("/api/open", { method: "POST" }); ME.prev_visit = o.prev_visit; refreshing = o.refreshing; } catch (e) { /* offline: show cached data */ }
+  let refreshing = false, since = "";
+  try { const o = await api("/api/open", { method: "POST" }); ME.prev_visit = o.prev_visit; refreshing = o.refreshing; since = o.now; } catch (e) { /* offline: show cached data */ }
   openFromLink();
   if (h.tab && document.querySelector(`.tab[data-tab="${h.tab}"]`) && h.tab !== "overview") { showTab(h.tab, false); track("tab_view", `${h.tab} (shared link)`); } else { updateFilterBar(); syncHash(); loadOverview(); }
   loadHealth(); loadTicker();
-  if (refreshing) { await waitForRefresh(); await loadHealth(); refreshCurrent(); loadTicker(); }       // only when the data has just changed
+  if (refreshing) { await waitForRefresh(since); await loadHealth(); refreshCurrent(); loadTicker(); }       // only when the data has just changed
   trackPlacing(refreshing);
 }
 init();

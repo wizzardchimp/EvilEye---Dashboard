@@ -103,6 +103,19 @@ def _now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+ADDED = []              # [(when this dashboard first heard of it, victim key)], newest last: what each check brought in, for the pop-up that says who has been listed
+ADDED_MAX = 400
+
+
+def _note_added(before, victims):
+    """Remember which breaches a check brought in. The very first check (nothing stored yet) is only a baseline, so nothing in it counts as new."""
+    if not before:
+        return
+    now = datetime.now(timezone.utc)
+    ADDED.extend((now, v["key"]) for v in victims if not v.get("manual_breach") and v["key"] and v["key"] not in before)
+    del ADDED[:-ADDED_MAX]
+
+
 def _get(url, as_json=True):
     r = requests.get(url, headers=UA, timeout=40)
     r.raise_for_status()
@@ -505,6 +518,7 @@ def _ingest():
     global _refreshing
     errors, stamps = {}, {}
     new = {k: STATE[k] for k in ("victims", "gangs", "intel", "news")}
+    before = {v["key"] for v in STATE["victims"] if not v.get("manual_breach")}          # what was on the dashboard when this check began
 
     # ransomware.live: UK victims. The same company claimed again by the same group is ONE victim (newest sighting).
     try:
@@ -661,6 +675,7 @@ def _ingest():
         STATE.update(new)
         STATE["last_refresh"] = {**STATE.get("last_refresh", {}), **stamps}
         STATE["errors"] = errors
+        _note_added(before, new["victims"])
         try:
             _save_snapshot()
         except Exception as e:
@@ -1012,13 +1027,40 @@ def api_open():
     except Exception:
         pass
     started = start_refresh() if is_stale() else False
-    return jsonify(refreshing=_refreshing, started=started, stale=is_stale(), prev_visit=prev)
+    return jsonify(refreshing=_refreshing, started=started, stale=is_stale(), prev_visit=prev, now=_now_iso())
 
 
 @app.post("/api/refresh")
 def api_refresh():
     log("refresh", "manual")
-    return jsonify(started=start_refresh(), refreshing=_refreshing), 202
+    return jsonify(started=start_refresh(), refreshing=_refreshing, now=_now_iso()), 202
+
+
+@app.get("/api/scan/new")
+def api_scan_new():
+    """Who has been listed since `since` (a time the server gave out in /api/open or /api/refresh): the pop-up that follows a check.
+    `region` narrows the headline to one ROCU region; the other counts say what else the check found."""
+    try:
+        since = datetime.fromisoformat(request.args.get("since", ""))
+    except ValueError:
+        return jsonify(error="Give 'since' as a time."), 400
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    region = request.args.get("region", "")
+    region = region if region in geo.REGIONS or region == "Unplaced" else ""
+    have = {v["key"]: v for v in STATE["victims"] if not v.get("manual_breach")}
+    seen, uk = set(), []
+    for when, key in list(ADDED):
+        v = have.get(key)
+        if when > since and v and key not in seen and v["rocu"] != geo.OVERSEAS:              # overseas ones the feed tagged UK are not UK news
+            seen.add(key)
+            uk.append(v)
+    uk.sort(key=lambda v: str(v.get("seen") or ""), reverse=True)
+    mine = [v for v in uk if v["rocu"] == region] if region else uk
+    unplaced = sum(1 for v in uk if v["rocu"] == "Unplaced") if region and region != "Unplaced" else 0       # may still land in this region once placed
+    return jsonify(since=since.isoformat(), region=region, uk_total=len(uk), total=len(mine), unplaced=unplaced,
+                   elsewhere=(len(uk) - len(mine) - unplaced) if region else 0,
+                   items=[{"title": v["post_title"], "group": v["group"], "town": v.get("town") or "", "rocu": v["rocu"]} for v in mine[:8]])
 
 
 # ---- current user

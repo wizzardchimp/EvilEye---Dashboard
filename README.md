@@ -5,12 +5,20 @@ Private ransomware-intel dashboard for the UK, broken down by ROCU (regional org
 **Refresh policy:** no background scanning. The server fetches external feeds only when a signed-in user opens the
 dashboard (and the stored data is older than `STALE_MINUTES`), or when Refresh is pressed.
 
-**While it checks.** The page shows what was stored straight away, and a small card appears at the foot of the screen: **Checking for new data** ("Looking for new breaches, news
-and alerts. The page updates by itself when it is done."). It never blocks anything (the page behind it stays usable; under a dialog it is simply part of the page behind it). When
-the check ends the lists, counts and tickers update by themselves and the card says **Data is up to date** for a few seconds, then goes. It also appears when you open the page while
-someone else's check is running, and when you press Refresh. If the check goes past 45 seconds it says **Still checking** (taking longer than usual); if the main feed does not answer
-it says **Could not check for new data**, that this is the last data we have and how old it is, and stays for 20 seconds. The × (or Esc) hides it for that check; a screen reader is told each
-step either way. While new breaches are still being placed into regions after the check, the "up to date" note says so. The header's status text ("refreshing…", "synced 5 min ago") is unchanged.
+**While it checks.** The page shows what was stored straight away, and a small card appears at the foot of the screen with an **orange border**: **Checking for new data** ("Looking for new breaches, news
+and alerts. The page updates by itself when it is done."). It never blocks anything (the page behind it stays usable; under a dialog it is simply part of the page behind it). It also appears when you open the page while
+someone else's check is running, and when you press Refresh.
+
+**When the check ends, the same card says who was listed.** The border turns green and the card tells you what the check found *in the region chosen in the header* (or in the whole UK when none is chosen):
+**"3 new listings in West Midlands"**, then each breach as a button with its gang and town (and its region, when the whole UK is shown), newest first, with a line for what else the check found ("Also: 1 new elsewhere in the UK; 1 still being placed into a region").
+Select a name to open that breach (the card steps aside, and next / previous in the pane step through just the names that were listed); more than five are shown as five and "and N more in UK Victims", which opens the list. The card stays for 25 seconds, and never while the
+pointer or keyboard is on it. If nothing new is in your region it says **Data is up to date**, "No new listings in Wales", and how many were new elsewhere; if nothing was new anywhere it says **Checked just now** and goes after a few seconds.
+Overseas listings are never offered, and the very first check on an empty dashboard is a baseline, so it does not announce a thousand "new" breaches.
+If the check goes past 45 seconds it says **Still checking** (taking longer than usual); if the main feed does not answer
+it says **Could not check for new data** (red), that this is the last data we have and how old it is, and stays for 20 seconds. The x (or Esc) hides it for that check; a screen reader is told each
+step, names included, either way. The header's status text ("refreshing...", "synced 5 min ago") is unchanged.
+How it knows: `/api/open` and `/api/refresh` return the server's own time (`now`); when the check ends the page asks `GET /api/scan/new?since=<that time>&region=<region>`, which answers from a log the server keeps in memory of the breaches each check brought in
+(`{uk_total, total, unplaced, elsewhere, items[<=8]: {title, group, town, rocu}}`; the last 400 are kept, and it starts empty after a restart).
 
 ## Data sources
 - **UK victims, gangs:** ransomware.live, RansomLook, deepdarkCTI.
