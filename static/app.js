@@ -1135,11 +1135,9 @@ const busy = async (form, fn) => {            // one request at a time per form:
 };
 // ------------------------------------------------------------------ the live-tasks banner (Overview, above the two lists)
 const lbOnly = () => { try { return localStorage.getItem("evileye-lb-region") !== "0"; } catch (e) { return true; } };      // with a region chosen the banner is that region's, unless somebody has switched that off
-const lbMine = () => { try { return localStorage.getItem("evileye-lb-mine") === "1"; } catch (e) { return false; } };
 const agoShort = (iso) => { const s = (Date.now() - new Date(iso).getTime()) / 1000; return s < 90 ? "just now" : secsText(s).split(" ")[0] + " ago"; };
 const daysSince = (iso) => (Date.now() - new Date(iso).getTime()) / 86400000;
 const STALE_DAYS = 3, VERY_STALE_DAYS = 7;                          // a task still waiting after this long turns amber, then red
-const mineItem = (x) => x.by === ME.username || !!(ME.initials && x.initials === ME.initials);
 let lbItems = [];
 function quickAction(x) {                                           // the one next step this person can take straight from the tile
   if (x.status === "unallocated") return { q: "take", label: "Take", tip: "Put your initials on this Task" };
@@ -1149,35 +1147,62 @@ function quickAction(x) {                                           // the one n
 async function loadLive() {
   const bar = $("#livebar");
   if (!ME || !ME.database) { bar.hidden = true; return; }
-  const only = !!region && lbOnly(), mine = lbMine();
-  $("#lb-only-wrap").hidden = !region; $("#lb-region").textContent = region === "Unplaced" ? "region unknown" : region; $("#lb-only").checked = only; $("#lb-mine").checked = mine;
+  const only = !!region && lbOnly();
+  $("#lb-only-wrap").hidden = !region; $("#lb-region").textContent = region === "Unplaced" ? "region unknown" : region; $("#lb-only").checked = only;
   try {
     const d = await api(`/api/markers/live${only ? "?" + new URLSearchParams({ rocu: region }) : ""}`);
     const all = d.items.filter((x) => x.status !== "completed");                 // finished tasks are never on the banner
-    const items = mine ? all.filter(mineItem) : all;
-    lbItems = items;
+    lbItems = all;
     bar.hidden = !all.length && !only && !d.ever;
-    $("#lb-count").textContent = items.length ? (mine ? `· ${items.length} of ${d.total}` : `· ${d.total}`) : "";
+    $("#lb-count").textContent = all.length ? `· ${d.total}` : "";
     const un = all.filter((x) => x.status === "unallocated").length, stale = all.filter((x) => x.status !== "started" && daysSince(x.allocated_at) >= STALE_DAYS).length;
     $("#lb-attn").innerHTML = (un ? `<button type="button" class="lb-chip" data-attn="unallocated" title="Tasks nobody has taken yet">${un} unallocated</button>` : "")
       + (stale ? `<button type="button" class="lb-chip" data-attn="stale" title="Tasks still waiting to be started">${stale} waiting ${STALE_DAYS}+ days</button>` : "");
     const place = (x) => (x.rocu === "Unplaced" ? "region unknown" : !x.rocu ? "left the feed" : only ? (x.town || x.rocu) : x.town ? `${x.rocu} · ${x.town}` : x.rocu);
-    $("#lb-list").innerHTML = items.length ? items.map((x) => {
+    const refocus = !!qaArmed && document.activeElement === qaFind();                  // somebody on the keyboard is on the waiting button: they stay on it when the banner is redrawn
+    $("#lb-list").innerHTML = all.length ? all.map((x) => {
       const qa = quickAction(x), wait = x.status === "started" ? 0 : daysSince(x.allocated_at), age = wait >= VERY_STALE_DAYS ? "bad" : wait >= STALE_DAYS ? "warn" : "";
       return `<li class="lb-item${qa ? " has-qa" : ""}"><button type="button" class="lb-tile ${x.status}" data-title="${esc(x.title)}" title="${esc(x.title + " · " + markerText(x))}">
         <span class="lb-name">${esc(x.title)}</span>
         <span class="lb-row"><span class="badge${x.builtin ? " alloc" : ""} mk ${x.status}">${mkIcon(x)}${esc(mkShort(x.name))}</span>${x.status === "unallocated" ? "" : `<b class="lb-ini">${esc(x.initials)}</b>`}<span class="lb-st">${esc(MK_STATUS[x.status])}</span></span>
         <span class="lb-meta"><span class="lb-pl">${esc(place(x))}</span><span class="lb-ago${age ? " " + age : ""}">${age ? '<b aria-hidden="true">! </b>' : ""}${x.started_at ? "started" : x.status === "unallocated" ? "marked" : "allocated"} ${esc(agoShort(x.started_at || x.allocated_at))}${age ? '<span class="sr-only"> (overdue)</span>' : ""}</span></span></button>
-        ${qa ? `<button type="button" class="lb-q" data-q="${qa.q}" data-id="${x.id}" data-title="${esc(x.title)}" title="${esc(qa.tip)}" aria-label="${esc(qa.label + ": " + x.title)}">${qa.label}</button>` : ""}</li>`;
+        ${qa ? `<button type="button" class="lb-q" data-q="${qa.q}" data-id="${x.id}" data-title="${esc(x.title)}" data-label="${qa.label}" data-tip="${esc(qa.tip)}" title="${esc(qa.tip)}" aria-label="${esc(qa.label + ": " + x.title)}">${qa.label}</button>` : ""}</li>`;
     }).join("")
-      : `<li class="lb-empty hint">${mine ? "Nothing is assigned to you right now." : `Nothing live${only ? ` in ${esc(region)}` : ""} right now. Review all tasks to see the finished ones.`}</li>`;
+      : `<li class="lb-empty hint">Nothing live${only ? ` in ${esc(region)}` : ""} right now. Review all tasks to see the finished ones.</li>`;
+    qaRestore(refocus);
   } catch (e) { /* leave the banner as it was */ }
+}
+// Start and Done take a second press. The first turns the button into "Confirm" for a few seconds (orange for Start, green for Done) and changes nothing;
+// the second does it. A click anywhere else, Escape, another button or the time running out puts it back, and a double click is not a confirmation.
+const QA_WINDOW_MS = 5000, QA_BEAT_MS = 400;
+let qaArmed = null;                                                 // { id, kind, at, timer }: the button that is waiting for its second press
+const qaFind = () => (qaArmed ? document.querySelector(`#lb-list .lb-q[data-id="${qaArmed.id}"][data-q="${qaArmed.kind}"]`) : null);
+function qaPaint(btn, on) {
+  const d = btn.dataset;
+  btn.classList.toggle("armed", on);
+  btn.textContent = on ? "Confirm" : d.label;
+  btn.title = on ? `Press again to confirm: ${d.tip.charAt(0).toLowerCase()}${d.tip.slice(1)}` : d.tip;
+  btn.setAttribute("aria-label", on ? `Confirm ${d.label.toLowerCase()}: ${d.title}` : `${d.label}: ${d.title}`);
+}
+function qaForget() { if (qaArmed) clearTimeout(qaArmed.timer); qaArmed = null; $("#lb-live").textContent = ""; }
+function qaDisarm() { const b = qaFind(); qaForget(); if (b) qaPaint(b, false); }
+function qaArm(btn) {
+  qaDisarm();
+  qaArmed = { id: btn.dataset.id, kind: btn.dataset.q, at: performance.now(), timer: setTimeout(qaDisarm, QA_WINDOW_MS) };
+  qaPaint(btn, true);
+  $("#lb-live").textContent = `Press again to confirm: ${btn.dataset.label.toLowerCase()} ${btn.dataset.title}.`;
+}
+function qaRestore(refocus) {                                       // the banner is redrawn every minute and after every change: a button still waiting for its second press stays waiting
+  if (!qaArmed) return;
+  const b = qaFind();
+  if (b) { qaPaint(b, true); if (refocus) b.focus(); } else qaDisarm();                         // ...unless that task has moved on, so it is never confirmed against a different step
 }
 async function quickAct(btn) {
   const title = btn.dataset.title, id = btn.dataset.id, kind = btn.dataset.q;
   const patch = (body) => api(`/api/victims/markers/${id}`, { method: "PATCH", body });
   const undo = (body) => ({ label: "Undo", fn: () => patch(body).then(() => { afterMark(title); toast("Undone"); }).catch((e) => toast(e.message)) });
   btn.disabled = true;
+  let done = false;
   try {
     if (kind === "take") {
       if (!ME.initials) { const v = await fetchVictim(title); if (v) openFlag(v); return; }                    // no initials saved yet: the dialog asks for them
@@ -1185,11 +1210,10 @@ async function quickAct(btn) {
       toast(`${title}: yours now (${ME.initials})`, undo({ initials: "" }));
     } else if (kind === "start") { await patch({ started_at: "now" }); toast(`${title}: started`, undo({ started_at: null })); }
     else { await patch({ completed_at: "now" }); toast(`${title}: completed`, undo({ completed_at: null })); }
-    afterMark(title);
-  } catch (e) { toast(e.message); } finally { btn.disabled = false; }
+    afterMark(title); done = true;
+  } catch (e) { toast(e.message); } finally { btn.disabled = false; if (done) qaForget(); else qaDisarm(); }       // done: the banner redraws itself; otherwise the button goes back to its plain label
 }
 $("#lb-attn").addEventListener("click", (e) => { const b = e.target.closest("[data-attn]"); if (b) trOpen({ status: b.dataset.attn, region: !!region && lbOnly() ? region : "" }); });          // the review covers what the banner covers
-$("#lb-mine").addEventListener("change", () => { try { localStorage.setItem("evileye-lb-mine", $("#lb-mine").checked ? "1" : "0"); } catch (e) { /* ignore */ } loadLive(); });
 $("#lb-only").addEventListener("change", () => { try { localStorage.setItem("evileye-lb-region", $("#lb-only").checked ? "1" : "0"); } catch (e) { /* ignore */ } loadLive(); });
 // the Key: what the colours mean
 const lbKey = $("#lb-key"), lbKeyBtn = $("#lb-legend");
@@ -1203,9 +1227,16 @@ const lbKeyShut = () => { lbKey.hidden = true; lbKeyBtn.setAttribute("aria-expan
 lbKeyBtn.addEventListener("click", (e) => { e.stopPropagation(); lbKey.hidden = !lbKey.hidden; lbKeyBtn.setAttribute("aria-expanded", String(!lbKey.hidden)); });
 document.addEventListener("click", (e) => { if (!lbKey.hidden && !lbKey.contains(e.target)) lbKeyShut(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !lbKey.hidden) { lbKeyShut(); lbKeyBtn.focus(); } });
+document.addEventListener("click", (e) => { if (qaArmed && (!e.target.closest || e.target.closest(".lb-q") !== qaFind())) qaDisarm(); }, true);      // a click anywhere but on the waiting button cancels it
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") qaDisarm(); });
 $("#lb-list").addEventListener("click", async (e) => {
   const q = e.target.closest(".lb-q");
-  if (q) { quickAct(q); return; }
+  if (q) {
+    if (q.dataset.q === "take") { quickAct(q); return; }                                              // taking a Task changes nothing for anyone else and is undone with one press
+    if (!(qaArmed && qaArmed.id === q.dataset.id && qaArmed.kind === q.dataset.q)) { qaArm(q); return; }
+    if (performance.now() - qaArmed.at < QA_BEAT_MS) return;                                          // two quick clicks are one press, not a confirmation
+    clearTimeout(qaArmed.timer); quickAct(q); return;
+  }
   const t = e.target.closest(".lb-tile");
   if (!t) return;
   try { const v = await fetchVictim(t.dataset.title); if (v) { setPaneList(lbItems.map((x) => x.title), v.post_title); openVictim(v); } else toast("Could not find that breach any more."); } catch (err) { toast("Could not load the breach details: " + err.message); }

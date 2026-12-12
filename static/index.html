@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="EvilEye">
   <script src="/static/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/static/style.css?v=121">
+  <link rel="stylesheet" href="/static/style.css?v=122">
 </head>
 <body>
   <header class="topbar">
@@ -81,9 +81,10 @@
       <div id="newbar" class="newbar" hidden></div>
       <section id="livebar" class="card livebar" hidden aria-label="Live tasks">
         <div class="lb-head"><h3>Live tasks <span id="lb-count" class="lb-n"></span></h3><span id="lb-attn" class="lb-attn"></span>
-          <span class="lb-ctl"><label class="chk lb-mine" id="lb-mine-wrap"><input type="checkbox" id="lb-mine"> <span>Mine</span></label><label class="chk lb-only" id="lb-only-wrap" hidden><input type="checkbox" id="lb-only"> <span>Only <span id="lb-region"></span></span></label>
+          <span class="lb-ctl"><label class="chk lb-only" id="lb-only-wrap" hidden><input type="checkbox" id="lb-only"> <span>Only <span id="lb-region"></span></span></label>
             <button type="button" class="more small" id="lb-review" aria-haspopup="dialog">Review all tasks</button></span></div>
         <ul id="lb-list" class="lb-list"></ul>
+        <span id="lb-live" class="sr-only" role="status" aria-live="polite"></span>
         <div class="lb-foot"><span class="lb-keywrap"><button type="button" class="more small" id="lb-legend" aria-expanded="false" aria-controls="lb-key" title="What the markings mean">Key</button>
           <div id="lb-key" class="lb-key" role="note" hidden></div></span></div>
       </section>

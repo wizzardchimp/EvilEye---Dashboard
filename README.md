@@ -225,9 +225,11 @@ shows the live tasks as **small tiles**, three lines each: the breach; the marke
 the place (the town, or the region and town when the banner covers more than one region) with one time, "started 2h ago" or else "allocated 6d ago" ("marked", for a
 Task nobody has taken). The full wording is in a tile's tooltip. **Completed tasks are never listed** (the page also refuses to draw one if it were ever sent).
 **What needs attention.** The heading carries chips: **n unallocated** (Tasks nobody has taken) and **n waiting 3+ days** (allocated but not started). Pressing one opens the Task review already on that list, for the same region scope as the banner.
-A tile that has waited 3 days to be started shows its age in amber with a "!" (7 days: red), and a screen reader hears "(overdue)"; a task in progress is never aged. **Mine** (beside the heading) shows only the tasks you set or that carry your initials, with the count as "n of N".
+A tile that has waited 3 days to be started shows its age in amber with a "!" (7 days: red), and a screen reader hears "(overdue)"; a task in progress is never aged. There is no separate "Mine" switch: the initials on each tile say whose it is.
 **Quick actions.** A tile has one button for the next step this person can take, on the tile itself: **Start** (allocated), **Done** (in progress) or **Take** (an unallocated Task; it puts your saved initials on it). Start and Done are offered only to those allowed to change the task (see below),
-and each says so in a toast with **Undo**. A **Key** button at the foot of the banner explains the colours (the table under *Labels and colours*).
+and **both need a second press**: the first turns the button into **Confirm** (orange for Start, green for Done) for five seconds and changes nothing; pressing it again does it
+and says so in a toast with **Undo**. A click anywhere else, Escape or another tile's button cancels it, two quick clicks count as one press, and it keeps waiting if the banner redraws in between.
+Take is one press. A **Key** button at the foot of the banner explains the colours (the table under *Labels and colours*).
 **With a region chosen in the header, the banner shows every live task in that region by default** (the switch **Only <region>** is ticked; untick it to see every region;
 your choice is remembered on that browser). The tiles wrap onto as many rows as they need, so **every task is on show**: nothing scrolls sideways and nothing is hidden
 (on a phone they are a single column in the page). Work in progress comes first (the most recently started first), then the Tasks nobody has taken yet (red, no

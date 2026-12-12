@@ -1128,11 +1128,15 @@ select.search { flex: 0 1 210px; }
 ul.lb-list, ul.ea-log { list-style: none; margin: 0; }
 .lb-item { position: relative; display: flex; min-width: 0; }
 .lb-item > .lb-tile { flex: 1 1 auto; min-width: 0; width: 100%; }
-.lb-item.has-qa .lb-name { padding-right: 52px; }
+.lb-item.has-qa .lb-name { padding-right: calc(72px * var(--fs)); }      /* room for the button, even while it says Confirm (it grows with the text size, so does this) */
 .lb-q { position: absolute; top: 6px; right: 7px; z-index: 2; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text);
   font: 600 calc(11.5px * var(--fs)) var(--font); cursor: pointer; }
 .lb-q:hover, .lb-q:focus-visible { border-color: var(--accent); }
 .lb-q:disabled { opacity: .6; cursor: default; }
+/* waiting for its second press: the colour of the state the press would give (Start: in progress, orange; Done: completed, green) */
+.lb-q.armed { padding: 2px 9px; border-width: 2px; font-weight: 700; }
+.lb-q.armed[data-q="start"] { border-color: var(--orange); background: color-mix(in srgb, var(--orange) 16%, var(--surface)); color: var(--orange-text); }
+.lb-q.armed[data-q="done"] { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); color: var(--good-text); }
 .lb-empty { grid-column: 1 / -1; margin: 0; }
 .lb-ago.warn { color: var(--warn); }
 .lb-ago.bad { color: var(--bad-text); font-weight: 600; }
@@ -1141,7 +1145,6 @@ ul.lb-list, ul.ea-log { list-style: none; margin: 0; }
 .lb-chip[data-attn="unallocated"] { border-color: color-mix(in srgb, var(--bad) 55%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad-text); }
 .lb-chip[data-attn="stale"] { border-color: color-mix(in srgb, var(--orange) 60%, transparent); background: transparent; color: var(--orange-text); }
 .lb-chip:hover { filter: brightness(1.15); }
-.lb-mine { margin: 0; font-size: calc(12.5px * var(--fs)); }
 
 /* ---------- layers, the pane header, shortcuts, quiet region cells, settings jump menu, folding sections ---------- */
 body.modal-open { overflow: hidden; }
