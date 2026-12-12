@@ -65,8 +65,8 @@ dark web news story and every real alert. Press `/` (on a tab with no box of its
 page is scrolled down they take you back to the top, where the box is. From two letters on, a list drops down under the box:
 
 - **Breaches** (up to 8, with the true total), **Gangs** (3), **Dark web news** (4) and **Alerts** (3), each row with what you need to
-  recognise it (a breach shows gang, sector, town and region, and how long ago it was first seen, with NEW, false positive and
-  allocated-to badges), and the words you typed picked out in bold.
+  recognise it (a breach shows gang, sector, town and region as plain words, and how long ago it was first seen, with NEW, false positive and
+  task labels, finished ones too), and the words you typed picked out in bold.
 - **How it ranks:** every word must be found. A name beats a registered name, which beats the gang, website domain, town, region
   or sector, which beats the description; the start of a word beats the middle of one; an exact name, then a name that starts with your
   words, come first; ties go to the most recently seen. A match found only in a description says "in description" and only counts at the
@@ -107,14 +107,14 @@ and `--fs` is 1 normally and 1.15 under 640px. Wider screens are unchanged. Grid
 ## Breach details
 Clicking a breach (a row in UK Victims, or anywhere on an entry in the Overview "Latest" lists (its name included) opens a details
 panel. It slides in from the right, 780px wide on a desktop (the page stays visible behind it; the full width of a phone), under a
-large title with the gang, sector and region badges, any markers, and the Flag or allocate button. Below that, **each topic is its own bordered card**
+large title, one plain line with the gang, sector and region, then the task labels (finished ones too) and the Flag or allocate button. Below that, **each topic is its own bordered card**
 with an icon and a 16px title on a tinted band, and the facts inside are laid out two to a row (one on a phone) with the label above the value,
 so a long breach reads as a handful of short sections rather than one column of text. The panel scrolls, opening another breach starts at the
 top, and flagging or allocating a breach refreshes it in place without losing your place. In order:
 
 - **Breach details**: **Original site**, the company's own web address when the post gives one (otherwise "Not given in the post");
   **Published**, the date on the leak post; **First seen**, when the dashboard's feeds picked it up; **Data**; and **Ransom** and **Re-posted**
-  when there are any. (The gang is in the badges at the top and in its own card.) The data amount is the feed's own size when it is a clean figure ("as stated by the
+  when there are any. (The gang is in the line at the top and in its own card.) The data amount is the feed's own size when it is a clean figure ("as stated by the
   gang"), otherwise a size quoted in the post text ("quoted in the post text"); about 14% of breaches have either, and the
   rest say "Not stated in the post" rather than guessing. A ransom figure is shown exactly as posted.
 - **Company (Companies House)** (card): the company as the register holds it: registered name and number, status and type, date
@@ -200,7 +200,7 @@ Every victim (in the Overview tickers, the UK Victims table and the details draw
   flagged, and an existing flag stops applying while a manual placement exists.
 - **Put a Task on it** (this is the old *Allocate*): 2 to 4 letters of initials, to show they are working on it, and an optional
   **Allocated on** date and time (left empty it is now; the picker stops at the present, so a task cannot be dated in the future). The
-  dialog then shows a **Task progress** section straight under the allocation banner, with the three dates, the state and the buttons:
+  dialog then shows a **Task progress** section at the top (who has it is in that section, not in a separate box; **Release** is a quiet link beside its heading), with the three dates, the state and the buttons:
   **Allocated** → **Start now** → **In progress** → **Complete now** → **Completed**, plus **Reopen** (back to in progress) and **Edit dates and
   initials** for correcting any of the three dates (Started and Completed may be left empty if that has not happened). Dates are checked:
   it cannot be started before it was allocated, completed before it was started, or dated in the future, and the message says which.
@@ -209,7 +209,7 @@ Every victim (in the Overview tickers, the UK Victims table and the details draw
   reopen or release it, and everyone else is told who can. **Unallocate** (offered while a Task has not started) takes the initials off and leaves it
   as a Task nobody has taken.
 - **Unallocated Task**: a breach can be marked as a Task **without anyone's initials**, with the button **Mark as a Task, unallocated** in the Allocate
-  section of the dialog, for someone to pick up. It is live (it shows in the banner and the lists as a dotted crown badge, "Unallocated", and in
+  section of the dialog, for someone to pick up. It is live (it shows in the banner and the lists as a red crown label, "Unallocated", and in
   the review) but cannot be started or completed until somebody puts their initials on it (the same Allocate box: that is its allocated date, and
   the review records how long it waited for an owner). Anyone can mark one and anyone can take it; only whoever marked it, or an admin, can release it. Only
   the Task can be left unallocated, not the custom markers.
@@ -217,8 +217,8 @@ Every victim (in the Overview tickers, the UK Victims table and the details draw
   collapsed row ("not set" or its state) and works exactly like the Task: initials, dates, the same buttons, plus **Remove**. A breach can
   carry the Task and any number of other markers at once.
 
-A marker is **live** while it is allocated or in progress; once completed it stops showing in the banner and as a badge in the lists, but it is
-kept (and shown in the breach pane and the dialog) as the record of who did it and when.
+A marker is **live** while it is allocated or in progress. Once completed it leaves the live banner, but its label **stays on the breach with the initials, in
+the lists, the search results, the breach pane, the dialog and the review**, as the record of who did it and when (see *Labels and colours*, below).
 
 **The Live tasks banner.** A band across the top of the Overview, above both the national and the regional lists and as wide as the two together,
 shows the live tasks as **small tiles**, three lines each: the breach; the marker, the initials and the state ("Allocated", "Unallocated" or "In progress"); and
@@ -227,11 +227,11 @@ Task nobody has taken). The full wording is in a tile's tooltip. **Completed tas
 **What needs attention.** The heading carries chips: **n unallocated** (Tasks nobody has taken) and **n waiting 3+ days** (allocated but not started). Pressing one opens the Task review already on that list, for the same region scope as the banner.
 A tile that has waited 3 days to be started shows its age in amber with a "!" (7 days: red), and a screen reader hears "(overdue)"; a task in progress is never aged. **Mine** (beside the heading) shows only the tasks you set or that carry your initials, with the count as "n of N".
 **Quick actions.** A tile has one button for the next step this person can take, on the tile itself: **Start** (allocated), **Done** (in progress) or **Take** (an unallocated Task; it puts your saved initials on it). Start and Done are offered only to those allowed to change the task (see below),
-and each says so in a toast with **Undo**. A **Key** button at the foot of the banner explains the markings: an allocated task shows a dash and the initials ("– JS", kept after it is completed, then with a tick), an unallocated Task has an orange border, and a finished one a dashed outline.
+and each says so in a toast with **Undo**. A **Key** button at the foot of the banner explains the colours (the table under *Labels and colours*).
 **With a region chosen in the header, the banner shows every live task in that region by default** (the switch **Only <region>** is ticked; untick it to see every region;
 your choice is remembered on that browser). The tiles wrap onto as many rows as they need, so **every task is on show**: nothing scrolls sideways and nothing is hidden
-(on a phone they are a single column in the page). Work in progress comes first (the most recently started first), then the Tasks nobody has taken yet (dashed edge, no
-initials), then the ones still waiting, the longest waiting first. A tile's left edge and badge are in the marker's colour. Click a tile to open that breach's pane. It
+(on a phone they are a single column in the page). Work in progress comes first (the most recently started first), then the Tasks nobody has taken yet (red, no
+initials), then the ones still waiting, the longest waiting first. A tile's left edge and tint follow its state, in the same colours as everywhere else. Click a tile to open that breach's pane. It
 refreshes with the page, every minute, and straight after any change. `GET /api/markers/live` (optionally `?rocu=`; at most 100 tiles, with the true total).
 
 **Task review (past and present).** The **Review all tasks** button in the banner opens a pop-up with every task and marker ever put on a breach, live
@@ -248,19 +248,39 @@ but has no pane to open. On a phone the pop-up fills the screen, the table becom
 when nothing is live, once any task has been made, so the review is always reachable. Everyone signed in can use it. `GET /api/markers/history`
 (`?rocu=`, `?status=` all, live, unallocated, stale, waiting, started or completed; `stale` is a task still waiting to be started after 3 days (a `stale` flag is on every row, a `stale` count with the others), `?type_id=`, `?q=`, `?sort=` status, title, marker, who, allocated, started, completed or took, `?dir=`, `?offset=`, `?limit=`).
 
-**In the lists.** Every live marker is a badge on its breach in the national list, the regional list and the UK Victims table: the Task as a
-crown badge with the initials, a custom marker with its name (long names are shortened, the full wording is in the tooltip) and the
-initials; an in-progress marker is drawn with a play icon and a stronger tint. The Task keeps its crown in every state (with a play beside it
-while in progress and a tick once finished); the other markers use a person while waiting, a play and a tick. The UK Victims **Show** filter lists *Allocated* (any live marker),
-*Allocated to me* and *False positives* (the last also finds victims flagged out of the selected region, so they can be reviewed or undone).
+**Labels and colours.** A task's state has one colour language, the same in the banner, the lists, the search results, the pane, the dialog and the review:
+
+| State | Label | Colour |
+|---|---|---|
+| Unallocated (a Task nobody has taken) | crown, "Unallocated" | **red**, tinted |
+| Allocated, not started | crown, "– JS" | **orange**, outline only |
+| In progress | crown, play icon, "– JS" | **orange**, filled |
+| Completed | crown, tick, "– JS" | **green**, tinted |
+
+The Task wears a crown; a custom marker shows its name instead (long names are shortened, the full wording is in the tooltip). The initials stay on the label for as long
+as the marker exists, so a completed task is still marked with who did it. A breach with several markers shows one label for each, in the order that needs a person first:
+unallocated, in progress, allocated, then completed. A marker's own colour from Settings is only a small dot (in Settings, the dialog's *Other markers* and the review's
+Marker column); it never colours a label, so colour always means state. In the light theme the label text is darker than its colour, so every label reads at 4.5:1 or
+better. The live banner and its Key show live tasks only; every other list shows finished ones too, and the UK Victims **Show** menu lists *Allocated* (any live marker),
+*Allocated to me*, *Completed* (any finished marker) and *False positives* (the last also finds victims flagged out of the selected region, so they can be reviewed or undone).
+
+**Calm rows.** In a list row the label is the only boxed thing. The gang (in bold), sector, town, region and age are plain words in one grey line; **NEW** is a small blue
+label (red now only ever means "nobody has it"); a false positive is a quiet grey label with a flag icon. The flag button is the only control on the right, shaded when something
+live is on the breach. On a phone every filter box on a tab is the same width, one to a line, and Refresh and Export CSV sit side by side.
+
+The other tabs follow the same rule: a box means a status, everything else is words. A Dark Web News item is one grey line (source, how long ago, up to three topics, then
+any gangs named in bold) with a **UK** tag at the end when it mentions the UK. A Gang Catalog card shows the name, "also known as" the other name, the description and the
+leak sites, with the sources ("from ransomware.live, ransomlook") in its last grey line. An Alerts row reads "source · kind · reference · vendor — summary" with the source in
+bold. In Activity an ordinary event is bold words; only a failed sign-in, a deletion or a lock keeps a box, so it stands out. On Users your own row says "(you)", a plain
+user's role is a word and only an admin's role is boxed; in Settings the Task says "built in" in grey; a breach added by hand says so in grey beside its labels.
 
 **Settings tab (admins only).** Create your own markers, like the Task: type a name (1 to 24 characters, no two the same whatever the capitals),
-pick one of ten colours or any colour, watch the live preview, and Add. In the list each marker shows its colour (change it with the colour
-box; it saves at once), how many breaches carry it live and in total, and **Rename**, **Retire** / **Use again** and **Delete**. A retired marker
-stays on the breaches that have it and can still be worked on, but cannot be put on anything new. The Task is built in: it can be recoloured
-and renamed but not retired or deleted. A marker that is on any breach cannot be deleted (retire it instead). Colours are checked on the server
-and again in the browser before they reach a style, names are only ever shown as text, and the badge text colour is derived from the marker's
-colour at a fixed lightness per theme so that it reads at 4.5:1 or better whatever colour is chosen (even pure yellow, white or black).
+pick one of ten colours or any colour, watch the live preview, and Add. In the list each custom marker shows its colour as a dot (change it with the colour
+box; it saves at once; the Task has a crown instead of a colour), how many breaches carry it live and in total, and **Rename**, **Retire** / **Use again** and **Delete**. A retired marker
+stays on the breaches that have it and can still be worked on, but cannot be put on anything new. The Task is built in: it can be renamed
+but not retired or deleted. A marker that is on any breach cannot be deleted (retire it instead). Colours are checked on the server
+and again in the browser before they reach a style, and names are only ever shown as text. Because a label's colour comes from its state, whatever colour is chosen
+for a marker (even pure yellow, white or black) can never make a label hard to read.
 
 Stored in PostgreSQL (`victim_flags`, `marker_types`, `victim_markers`, plus `users.initials` and `app_settings`); they survive refreshes and
 restarts, appear in the CSV export (`false_positive_flag`, `allocated_to` for the Task's initials and `live_markers` for everything live) and in the
@@ -270,6 +290,8 @@ API: `GET /api/marker-types`; admin `POST /api/admin/marker-types` `{name, colou
 (`{name, colour, active}`); `PUT /api/victims/markers` `{title, type_id?, initials, allocated_at?}` (no `type_id` means the Task; an existing live one is
 taken over; `"unallocated": true` instead of initials marks a Task nobody has taken, 409 if a live one is already there); `PATCH` `/api/victims/markers/<id>` `{initials?, allocated_at?, started_at?, completed_at?}` (an ISO time, `"now"`, or `null`
 for the last two; `"initials": ""` unallocates a Task that has not started) and `DELETE` the same. The older `/api/victims/alloc` PUT and DELETE still work and act on the Task.
+`GET /api/victims?mark=` takes `alloc` (anything live), `mine`, `done` (anything finished), `flagged` or `unplaced`; `/api/victims`, `/api/ticker` and `/api/search` carry every
+marker on a breach, finished ones included, each with its `status`.
 
 *Upgrading:* the first start with markers creates the Task and, once (recorded in `app_settings` as `markers_migrated`), turns every existing
 allocation into a Task marker in the *Allocated* state, with its initials, who set it and its date unchanged. The old `victim_alloc` table is left

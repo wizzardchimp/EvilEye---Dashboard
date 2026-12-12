@@ -170,15 +170,20 @@ const markerText = (m) => m.status === "unallocated" ? `${m.name}: not allocated
   : (m.builtin ? allocText({ initials: m.initials, by: m.by, at: m.allocated_at }) : `${m.name}: allocated to ${m.initials}, set by ${m.by}, ${fmtDay(m.allocated_at)}`)
   + (m.started_at ? `, started ${fmtDay(m.started_at)}` : "") + (m.completed_at ? `, completed ${fmtDay(m.completed_at)}` : "") + ` (${MK_STATUS[m.status].toLowerCase()})`;
 const mkShort = (n) => (n.length > 12 ? n.slice(0, 11) + "…" : n);        // the same shortening on every badge and in the preview
-// the Task wears a crown (with a play or a tick beside it once it is in progress or done); the others keep the person
-const mkIcon = (m) => (m.builtin ? ICON_CROWN + (m.status === "completed" ? ICON_TICK : m.status === "started" ? ICON_PLAY : "")
-  : m.status === "completed" ? ICON_TICK : m.status === "started" ? ICON_PLAY : ICON_PERSON);
-const mkBadge = (m) => `<span class="badge${m.builtin ? " alloc" : ""} mk ${m.status}" style="--mk:${safeColour(m.colour)}" title="${esc(markerText(m))}">${mkIcon(m)}${m.builtin ? "" : esc(mkShort(m.name)) + " "}${m.status === "unallocated" ? "Unallocated" : "&ndash; " + esc(m.initials)}</span>`;     // allocated: a dash, then the initials, and they stay when it is completed
+// The label has one colour language, whatever the marker: red = unallocated (nobody has it), orange = allocated (outlined) or in progress (filled, with a play),
+// green = completed (a tick). The Task wears a crown; a custom marker shows its name. The initials stay after a dash for as long as the marker exists.
+const mkIcon = (m) => (m.builtin ? ICON_CROWN : "") + (m.status === "completed" ? ICON_TICK : m.status === "started" ? ICON_PLAY : "");
+const mkBadge = (m) => `<span class="badge${m.builtin ? " alloc" : ""} mk ${m.status}" title="${esc(markerText(m))}">${mkIcon(m)}${m.builtin ? "" : esc(mkShort(m.name)) + " "}${m.status === "unallocated" ? "Unallocated" : "&ndash; " + esc(m.initials)}</span>`;
 const liveMarkers = (v) => (v.markers || []).filter((m) => m.status !== "completed");
-const marks = (v, all) => [
-  v.flag && v.flag.applied ? `<span class="badge fp" title="${esc(flagText(v.flag))}">false positive</span>` : "",
-  ...(all ? v.markers || [] : liveMarkers(v)).map(mkBadge),
+const MK_RANK = { unallocated: 0, started: 1, allocated: 2, completed: 3 };          // what needs a person first
+const ICON_FLAG_S = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5"/></svg>';
+const marks = (v) => [
+  v.flag && v.flag.applied ? `<span class="badge fp" title="${esc(flagText(v.flag))}">${ICON_FLAG_S}false positive</span>` : "",
+  ...[...(v.markers || [])].sort((a, b) => MK_RANK[a.status] - MK_RANK[b.status]).map(mkBadge),          // completed ones too: who did it is never lost
 ].filter(Boolean).join(" ");
+const gangName = (g) => `<b class="gname">${esc(g || "unknown")}</b>`;
+const regionName = (v) => (v.rocu === "Unplaced" ? "region unknown" : v.rocu === "Overseas / not UK" ? "overseas / not UK" : v.rocu);
+const whereText = (v, withRegion) => { const town = v.town && placed(v) ? v.town : ""; return withRegion ? [town, regionName(v)].filter(Boolean).join(", ") : (town || (placed(v) ? "" : regionName(v))); };
 const flagBtn = (ref, v) => (ME && ME.database
   ? `<button type="button" class="flagbtn${liveMarkers(v).length || (v.flag && v.flag.applied) ? " on" : ""}" data-flag="${ref}" aria-label="Flag or allocate ${esc(v.post_title || v.title)}" title="Flag or allocate">${ICON_FLAG}</button>` : "");
 let MKTYPES = [];
@@ -197,12 +202,10 @@ function siteHref(site) {
   return isDomain(s) ? `https://${s}` : "";
 }
 function tickerItem(x, showRegion, fresh, list, i) {
-  const meta = [`<span class="badge grp">${esc(x.group)}</span>`, esc(sectorShort(x.sector)), ago(x.seen)].filter(Boolean).join(" · ");
-  const reg = showRegion ? `<span class="badge ${x.rocu === "Unplaced" ? "src" : "uk"}">${esc(x.rocu === "Unplaced" ? "region unknown" : x.rocu)}</span>` : "";
+  const meta = [gangName(x.group), esc(sectorShort(x.sector)), esc(whereText(x, showRegion)), ago(x.seen)].filter(Boolean).join(" · ");          // gang, sector, place and age: words, not boxes
   const name = `<span class="tk-name">${esc(x.title)}</span>`;          // opens the breach summary; the company's site is linked from there
-  const area = x.town && placed(x) ? `<span class="tk-area">${esc(x.town)}</span>` : "";
   const mk = marks(x), fb = flagBtn(`tk:${list}:${i}`, x);
-  return `<li class="tk-open${fresh ? " fresh" : ""}" data-ti="${list}:${i}" tabindex="0"><div class="tk-main"><div class="tk-title">${name} ${reg}${x.new ? ' <span class="badge new">NEW</span>' : ""}${mk ? " " + mk : ""}</div><div class="meta">${meta}</div></div>${area || fb ? `<div class="tk-side">${area}${fb}</div>` : ""}</li>`;
+  return `<li class="tk-open${fresh ? " fresh" : ""}" data-ti="${list}:${i}" tabindex="0"><div class="tk-main"><div class="tk-title">${name}${x.new ? ' <span class="badge new">NEW</span>' : ""}${mk ? " " + mk : ""}</div><div class="meta">${meta}</div></div>${fb ? `<div class="tk-side">${fb}</div>` : ""}</li>`;
 }
 function tickerFoot(which) {
   const s = TK[which], foot = $("#tkf-" + which), shown = Math.min(s.n, s.total), expanded = s.n > TK_FIRST;
@@ -321,13 +324,13 @@ async function loadOverview() {
   } catch (e) { holder.innerHTML = `<div class="ldr">failed to load: ${esc(e.message)}</div>`; }
 }
 function newsItemHTML(n, withSummary) {
-  const themes = (n.themes || []).slice(0, 3).map((t) => `<span class="badge src">${esc(t)}</span>`).join(" ");
-  const groups = (n.groups || []).map((g) => `<span class="badge grp">${esc(g)}</span>`).join(" ");
+  // one plain line: source, when, topics, gangs named (bold). The only box is the UK tag.
+  const line = [`<span class="nsrc">${esc(n.source_name)}</span>`, ago(n.published), (n.themes || []).slice(0, 3).map(esc).join(" · "), (n.groups || []).map(gangName).join(", ")].filter(Boolean).join(" · ");
   // the thumbnail is fetched, checked and shrunk by the server: your browser never contacts the news site
   const url = safeHref(n.url);
   const img = n.thumb && url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img class="thumb" loading="lazy" decoding="async" width="132" height="88" alt="" src="/api/news/thumb/${esc(n.id)}"></a>` : "";
   return `<div class="news-item">${img}<div class="nbody">${url ? `<a class="nt" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>` : `<span class="nt">${esc(n.title)}</span>`}
-    <div class="meta"><span class="badge uk">${esc(n.source_name)}</span> ${ago(n.published)} ${themes} ${groups}${n.uk ? ' <span class="badge wm">UK</span>' : ""}</div>
+    <div class="meta">${line}${n.uk ? ' <span class="badge wm">UK</span>' : ""}</div>
     ${withSummary && n.summary ? `<div class="sum">${esc(n.summary.slice(0, 200))}${n.summary.length > 200 ? "…" : ""}</div>` : ""}</div></div>`;
 }
 // thumbnails: on by default, switch off from either checkbox (remembered in this browser)
@@ -394,7 +397,7 @@ async function showSlice(kind, label) {
   list.innerHTML = d.victims.length ? d.victims.map((v, i) => `
       <div class="vc" data-i="${i}" style="cursor:pointer">
         <div class="name">${esc(v.post_title)}${townLabel(v)}${newBadge(v)}</div>
-        <div class="meta"><span class="badge grp">${esc(v.group || "unknown")}</span> · ${esc(v.activity)} · ${fmtDate(v.discovered)} · ${esc(v.rocu === "Unplaced" ? "region unknown" : v.rocu)}</div>
+        <div class="meta">${gangName(v.group)} · ${esc(v.activity)} · ${fmtDate(v.discovered)} · ${esc(regionName(v))}</div>
       </div>`).join("") : '<div class="ldr">no victims in this slice</div>';
   list.querySelectorAll(".vc").forEach((el) => el.addEventListener("click", () => { closeModal(); setPaneList(d.victims.map((y) => y.post_title), d.victims[+el.dataset.i].post_title); openVictim(d.victims[+el.dataset.i]); }));
 }
@@ -422,10 +425,9 @@ function victimParams(extra = {}) {
   if (vm.newOnly) p.set("new", "1");
   return p;
 }
-const regionBadge = (v) => (v.rocu === "Unplaced" ? '<span class="badge src">region unknown</span>' : regionCell(v).split("<div")[0]);
 const regionCell = (v) => v.rocu === "Unplaced" ? '<span class="rg-none" title="No region yet: it could not be placed from its description or the register"><span aria-hidden="true">&ndash;</span><span class="sr-only">region unknown</span></span>'
-  : v.rocu === "Overseas / not UK" ? '<span class="badge off">Overseas / not UK</span>'
-  : `<span class="badge uk">${esc(v.rocu)}</span><div class="meta">${esc(v.force_name)}${v.region_source === "manual" ? " · set manually" : ""}</div>`;
+  : v.rocu === "Overseas / not UK" ? '<span class="rg-none">Overseas / not UK</span>'
+  : `<span class="rg">${esc(v.rocu)}</span>${(v.force_name && v.force_name !== v.rocu) || v.region_source === "manual" ? `<div class="meta">${[v.force_name && v.force_name !== v.rocu ? esc(v.force_name) : "", v.region_source === "manual" ? "set manually" : ""].filter(Boolean).join(" · ")}</div>` : ""}`;
 async function loadVictims() {
   const tbody = $("#victim-rows");
   if (!tbody.children.length || tbody.querySelector(".ldr")) tbody.innerHTML = `<tr><td colspan="6">${sk(6)}</td></tr>`;
@@ -443,12 +445,12 @@ async function loadVictims() {
     });
     const pages = Math.max(1, Math.ceil(d.total / PAGE));
     $("#vmark").hidden = !ME.database;
-    $("#vcount").textContent = `${d.total} ${vm.mark === "flagged" ? "false positives" : vm.mark ? "allocated victims" : "UK victims"}${region ? ` in ${region}` : ""}`;
+    $("#vcount").textContent = `${d.total} ${vm.mark === "flagged" ? "false positives" : vm.mark === "done" ? "completed victims" : vm.mark ? "allocated victims" : "UK victims"}${region ? ` in ${region}` : ""}`;
     tbody.innerHTML = d.items.length ? d.items.map((v, i) => `
         <tr class="clickable" data-i="${i}" tabindex="0">
           <td><strong>${esc(v.post_title)}</strong>${townLabel(v)}${newBadge(v)}${marks(v) ? " " + marks(v) : ""}
             ${isDomain(v.website) ? `<div class="meta">${esc(v.website)}</div>` : ""}</td>
-          <td><span class="badge grp">${esc(v.group)}</span></td>
+          <td>${esc(v.group)}</td>
           <td>${esc(v.activity || "—")}</td>
           <td>${fmtDate(v.seen || v.discovered)}</td>
           <td>${regionCell(v)}</td>
@@ -506,7 +508,7 @@ function gangHtml(ctx) {
   const g = ctx.gang;
   if (!g) return '<div class="ldr">Could not load the gang details.</div>';
   const facts = [`${g.uk_victims} UK victim${g.uk_victims === 1 ? "" : "s"} on record here`, g.sites ? `${g.sites} known leak site${g.sites === 1 ? "" : "s"}${g.online ? ` (${g.online} online)` : ""}` : "", g.added ? `tracked since ${fmtDate(g.added)}` : ""].filter(Boolean).join(" · ");
-  return `<div class="br-gang"><div class="br-gh"><span class="badge grp">${esc(g.name)}</span>${g.altname ? ` <span class="meta">also known as ${esc(g.altname)}</span>` : ""}</div>
+  return `<div class="br-gang"><div class="br-gh"><strong class="gh-name">${esc(g.name)}</strong>${g.altname ? ` <span class="meta">also known as ${esc(g.altname)}</span>` : ""}</div>
     <div class="meta">${esc(facts)}</div>
     <p class="br-gd${g.description ? "" : " meta"}">${esc(g.description || "No description on file for this group.")}</p>
     <button type="button" class="more" data-gang-go="${esc(g.name)}">Show in Gang Catalog</button></div>`;
@@ -567,7 +569,7 @@ const BASIS = { text: "a place name in its description", postcode: "a postcode i
   manual: "set manually by an admin", entered: "the region chosen when it was added by hand" };
 function flagsHtml(v) {                       // the false-positive flag, and every task or marker with its dates and the buttons to move it along
   const f = v.flag, ms = v.markers || [];
-  const fp = f ? `<div class="fl-row"><span class="badge fp">false positive</span><span>${esc(flagWhat(f))}${f.note ? ` &ldquo;${esc(f.note)}&rdquo;` : ""} <span class="meta">by ${esc(f.by)}, ${esc(fmtDay(f.at))}${f.applied ? "" : ", not in effect now"}</span></span></div>` : "";
+  const fp = f ? `<div class="fl-row"><span class="badge fp">${ICON_FLAG_S}false positive</span><span>${esc(flagWhat(f))}${f.note ? ` &ldquo;${esc(f.note)}&rdquo;` : ""} <span class="meta">by ${esc(f.by)}, ${esc(fmtDay(f.at))}${f.applied ? "" : ", not in effect now"}</span></span></div>` : "";
   const types = MKTYPES.filter((t) => t.active || ms.some((m) => m.type_id === t.id));
   const blocks = types.map((t) => markerBlock(v, t, ms.find((m) => m.type_id === t.id))).join("");
   return `${fp}<div class="fl-blocks">${blocks}</div><p class="fd-msg fl-msg" role="alert"></p>
@@ -587,8 +589,8 @@ function openVictim(v, quiet = false) {
   const where = `${v.rocu === "Unplaced" ? "Unknown" : esc(v.rocu)}${v.force_name ? ` · ${esc(v.force_name)}` : ""}${v.town && placed(v) && v.town !== v.force_name ? ` · ${esc(v.town)}` : ""}`;
   $("#dr-body").innerHTML = `
     <div class="dsum">
-      <div class="dsum-b">${newBadge(v).trim()}${v.manual_breach ? ` <span class="badge src" title="Added by hand by ${esc(v.added_by)}">added by hand</span>` : ""} <span class="badge grp">${esc(v.group)}</span> <span class="badge src">${esc(v.activity)}</span> ${regionBadge(v)}</div>
-      ${ME.database ? `<div class="dr-actions">${marks(v)}<button class="more" type="button" data-flag="dr">${ICON_FLAG} Flag or allocate</button></div>` : ""}
+      <p class="dsum-line">${[gangName(v.group), esc(v.activity), esc(regionName(v))].filter(Boolean).join(" · ")}</p>
+      ${ME.database || v.new || v.manual_breach ? `<div class="dr-actions">${newBadge(v).trim()}${v.manual_breach ? ` <span class="meta" title="Added by hand by ${esc(v.added_by)}">added by hand</span>` : ""}${marks(v) ? " " + marks(v) : ""}${ME.database ? `<button class="more" type="button" data-flag="dr">${ICON_FLAG} Flag or allocate</button>` : ""}</div>` : ""}
     </div>
     ${sect("details", "Breach details", `<dl class="facts">
       ${fact("Original site", siteHref(v.website) ? outLink(siteHref(v.website), siteHref(v.website).slice(8)) : '<span class="meta">Not given in the post</span>')}
@@ -758,10 +760,10 @@ async function loadGangs() {
         const addr = s.slug || s.fqdn || "";
         return `<div class="site-line"><span class="dot ${s.available === false || s.status === "OFFLINE" ? "bad" : ok ? "ok" : "na"}"></span>${addr ? `<button type="button" class="copy" data-copy="${esc(addr)}" data-gang="${esc(g.name)}" data-log="${esc("Gang catalog, " + g.name + ": " + addr)}" title="Click to copy. Never opened from here."><span class="addr">${esc(addr)}</span><span class="cpy">copy</span></button>` : "site"}</div>`;
       });
-      const meta = [g.added_date ? `tracked since ${esc(g.added_date)}` : "", g.activity ? `${g.activity} UK victim${g.activity === 1 ? "" : "s"}${region ? ` in ${esc(region)}` : ""}` : ""].filter(Boolean);
+      const meta = [g.added_date ? `tracked since ${esc(g.added_date)}` : "", g.activity ? `${g.activity} UK victim${g.activity === 1 ? "" : "s"}${region ? ` in ${esc(region)}` : ""}` : "", (g.sources || []).length ? `from ${g.sources.map(esc).join(", ")}` : ""].filter(Boolean);
       return `<div class="gc">
-          <div class="gname">${esc(g.name)} ${(g.sources || []).map((s) => `<span class="badge src">${esc(s)}</span>`).join(" ")}</div>
-          ${g.altname ? `<div class="meta"><span class="badge uk">${esc(g.altname)}</span></div>` : ""}
+          <div class="gname">${esc(g.name)}</div>
+          ${g.altname ? `<div class="meta">also known as ${esc(g.altname)}</div>` : ""}
           ${g.description ? `<div class="gdesc" title="${esc(g.description)}">${esc(g.description.slice(0, 180))}${g.description.length > 180 ? "…" : ""}</div>` : ""}
           ${sites.length ? `<div class="sites">${sites.join("")}</div>` : ""}
           <div class="meta">${meta.join(" · ")}</div></div>`;
@@ -782,8 +784,7 @@ async function loadAlerts() {
     list.innerHTML = d.items.length ? d.items.map((item) => `
         <div class="post">
           <div><div class="ptitle">${esc(item.title)}</div>
-            <div class="pdetail"><span class="badge src">${esc(item.source)}</span> <span class="badge grp">${esc(item.kind)}</span>
-              ${item.extra?.cve ? esc(item.extra.cve) + " " : ""}${item.extra?.vendor ? esc(item.extra.vendor) + " " : ""}${item.summary ? esc(item.summary.slice(0, 220)) : ""}</div></div>
+            <div class="pdetail">${[`<span class="psrc">${esc(item.source)}</span>`, esc(item.kind), item.extra?.cve ? esc(item.extra.cve) : "", item.extra?.vendor ? esc(item.extra.vendor) : ""].filter(Boolean).join(" · ")}${item.summary ? ` — ${esc(item.summary.slice(0, 220))}` : ""}</div></div>
           <div class="right"><div class="pdate">${fmtDate(item.published)}</div>${safeHref(item.url) ? `<a href="${esc(safeHref(item.url))}" target="_blank" rel="noopener noreferrer">view→</a>` : ""}</div>
         </div>`).join("") : '<div class="ldr">no alerts yet — still syncing</div>';
   } catch (e) { list.innerHTML = `<div class="ldr">failed to load: ${esc(e.message)}</div>`; }
@@ -858,11 +859,11 @@ function markerBlock(v, t, m) {              // one custom marker: allocate it, 
   const form = (label) => `<div class="fd-row mk-new"><label class="field">Initials<input class="search fd-init mk-ini" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(initial)}"></label>
     <label class="field">Allocated on (optional)<input type="date" class="search mk-when" max="${dtLocal(new Date().toISOString())}"></label>
     <button type="button" class="btn" data-mk="put" data-t="${t.id}">${label}</button></div>`;
-  const state = m ? ` <span class="badge mk ${m.status}" style="--mk:${col}">${esc(MK_STATUS[m.status])} · ${esc(m.initials)}</span>` : ' <span class="meta">not set</span>';
+  const state = m ? ` <span class="badge mk ${m.status}">${esc(MK_STATUS[m.status])}${m.initials ? " · " + esc(m.initials) : ""}</span>` : ' <span class="meta">not set</span>';
   const body = !m || m.status === "unallocated" ? (m ? markerPanel(v, t, m) : "") + form("Allocate")
     : markerPanel(v, t, m) + (m.status === "completed" ? `<p class="hint" style="margin:12px 0 6px">Start it again:</p>${form("Allocate again")}`
       : canEditMarker(m) ? "" : `<p class="hint" style="margin:12px 0 6px">Or take it over:</p>${form("Take over")}`);
-  return `<details class="mkb" data-t="${t.id}" style="--mk:${col}" ${(m && m.status !== "completed") || (!m && t.builtin) ? "open" : ""}><summary><span class="mk-dot" aria-hidden="true"></span><strong>${esc(t.name)}</strong>${state}</summary>${body}</details>`;
+  return `<details class="mkb" data-t="${t.id}" data-st="${m ? m.status : "none"}" style="--mk:${col}" ${(m && m.status !== "completed") || (!m && t.builtin) ? "open" : ""}><summary>${t.builtin ? `<span class="mk-crown" aria-hidden="true">${ICON_CROWN}</span>` : '<span class="mk-dot" aria-hidden="true"></span>'}<strong>${esc(t.name)}</strong>${state}</summary>${body}</details>`;
 }
 function openFlag(v) {
   if (!v) return;
@@ -876,9 +877,9 @@ function openFlag(v) {
   const canRelease = a && (isAdmin || ME.username === a.by || (ME.initials || "") === a.initials);
   const status = [
     f ? `<div class="fd-status fp"><div class="fd-st-text"><strong>Flagged as a false positive</strong> by ${esc(f.by)}: ${esc(flagWhat(f))}${f.note ? ` &ldquo;${esc(f.note)}&rdquo;` : ""}. <span class="meta">${esc(fmtDay(f.at))}</span>${f.applied ? "" : `<br><span class="meta">Not in effect right now: ${v.manual ? "an admin set this region by hand" : "the automatic region has changed since"}.</span>`}${canUndo ? "" : `<br><span class="meta">Only the person who flagged it (${esc(f.by)}) or an admin can undo this flag.</span>`}</div>${canUndo ? '<button type="button" class="more" id="fd-unflag">Undo flag</button>' : ""}</div>` : "",
-    unalloc ? `<div class="fd-status al"><div class="fd-st-text"><strong>Marked as a Task, not allocated yet</strong> by ${esc(taskM.by)}. <span class="meta">${esc(fmtDay(taskM.allocated_at))}</span>${canEditMarker(taskM) ? "" : `<br><span class="meta">Only ${whoMarker(taskM)} or an admin can release this.</span>`}</div>${canEditMarker(taskM) ? '<button type="button" class="more" id="fd-release">Release</button>' : ""}</div>` : "",
-    a ? `<div class="fd-status al"><div class="fd-st-text"><strong>Allocated to ${esc(a.initials)}</strong>, set by ${esc(a.by)}. <span class="meta">${esc(fmtDay(a.at))}</span>${canRelease ? "" : `<br><span class="meta">Only the person who allocated it (${esc(a.by)}), ${esc(a.initials)} or an admin can release this.</span>`}</div>${canRelease ? '<button type="button" class="more" id="fd-release">Release</button>' : ""}</div>` : "",
   ].join("");
+  const canRel = unalloc ? canEditMarker(taskM) : canRelease;
+  const relNote = liveTask && !canRel ? (unalloc ? `Only ${whoMarker(taskM)} or an admin can release this.` : a ? `Only the person who allocated it (${esc(a.by)}), ${esc(a.initials)} or an admin can release this.` : "") : "";
   const placedNow = placed(v), canFlag = !f && !v.manual && v.rocu !== "Overseas / not UK";
   const fpSection = canFlag ? `<div class="fd-sect"><button type="button" class="more" id="fd-fp-open" aria-expanded="false" aria-controls="fd-fp">False positive&hellip;</button>
     <div id="fd-fp" hidden><h4 style="margin-top:12px">False positive</h4>
@@ -899,7 +900,7 @@ function openFlag(v) {
         <button type="button" class="btn" id="fd-alloc">${a ? "Take over" : "Allocate"}</button></div>${liveTask ? "" : `
       <p class="hint" style="margin:12px 0 6px">Or mark it as a Task for someone to pick up, without anyone's initials yet:</p>
       <button type="button" class="more" id="fd-unalloc">Mark as a Task, unallocated</button>`}</div>`;
-  const progress = taskM ? `<div class="fd-sect" style="--mk:${safeColour(taskM.colour)}"><h4>Task progress <span class="badge mk ${taskM.status}" style="--mk:${safeColour(taskM.colour)}">${esc(MK_STATUS[taskM.status])}</span></h4>${markerPanel(v, taskT, taskM)}</div>` : "";
+  const progress = taskM ? `<div class="fd-sect" data-st="${taskM.status}"><div class="fd-sect-h"><h4>Task progress <span class="badge mk ${taskM.status}">${esc(MK_STATUS[taskM.status])}</span></h4>${liveTask && canRel ? '<button type="button" class="link rel" id="fd-release">Release</button>' : ""}</div>${relNote ? `<p class="hint">${relNote}</p>` : ""}${markerPanel(v, taskT, taskM)}</div>` : "";
   const customs = MKTYPES.filter((t) => !t.builtin && (t.active || (v.markers || []).some((m) => m.type_id === t.id)));
   const others = customs.length ? `<div class="fd-sect"><h4>Other markers</h4><p class="hint">Each works like the Task: initials, then when it was allocated, started and completed. It shows in the live banner until it is completed.</p>${customs.map((t) => markerBlock(v, t, (v.markers || []).find((m) => m.type_id === t.id))).join("")}</div>` : "";
   $("#fd-body").innerHTML = `${status}${progress}${fpSection}${allocSection}${others}<p class="fd-msg" id="fd-msg" role="alert"></p>`;
@@ -1042,7 +1043,10 @@ const EVENT_LABEL = {
   onboarding_done: "Finished the welcome tour", onboarding_skipped: "Skipped the welcome tour",
 };
 const eventLabel = (e) => EVENT_LABEL[e] || (e ? e.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "");
-const eventBadge = (r) => `<span class="badge ${/failed|delete|locked/.test(r.event + r.detail) ? "off" : "src"}" title="${esc(r.event)}">${esc(eventLabel(r.event))}</span>`;
+// an ordinary event is just words; only a failure, deletion or lock gets a box, so it stands out in a long list
+const eventBadge = (r) => /failed|delete|locked/.test(r.event + r.detail)
+  ? `<span class="badge off" title="${esc(r.event)}">${esc(eventLabel(r.event))}</span>`
+  : `<span class="ev" title="${esc(r.event)}">${esc(eventLabel(r.event))}</span>`;
 
 // ------------------------------------------------------------------ admin: users
 const genPassword = () => {
@@ -1096,8 +1100,8 @@ function renderUsers() {
   $("#u-count").textContent = rows.length === userCache.length ? `${rows.length} ${rows.length === 1 ? "person" : "people"}` : `${rows.length} of ${userCache.length} ${userCache.length === 1 ? "person" : "people"}${g ? ` in ${g.name}` : uf.group === "none" ? " in no group" : ""}`;
   body.innerHTML = rows.map((u) => `
       <tr data-id="${u.id}">
-        <td class="who-cell"><div class="who"><span class="nm">${esc(u.username)}${u.username === ME.username ? ' <span class="badge src">you</span>' : ""}</span><span class="meta">created ${fmtDate(u.created_at)}${u.created_by ? ` by ${esc(u.created_by)}` : ""}</span><span class="meta u-mail${u.email ? "" : " none"}">${u.email ? `${esc(u.email)}${u.email_alerts ? "" : " · alert emails off"}` : "no email address"}</span></div></td>
-        <td data-label="Role"><span class="badge ${u.role === "admin" ? "wm" : "uk"}">${esc(u.role)}</span></td>
+        <td class="who-cell"><div class="who"><span class="nm">${esc(u.username)}${u.username === ME.username ? ' <span class="meta">(you)</span>' : ""}</span><span class="meta">created ${fmtDate(u.created_at)}${u.created_by ? ` by ${esc(u.created_by)}` : ""}</span><span class="meta u-mail${u.email ? "" : " none"}">${u.email ? `${esc(u.email)}${u.email_alerts ? "" : " · alert emails off"}` : "no email address"}</span></div></td>
+        <td data-label="Role">${u.role === "admin" ? `<span class="badge wm">${esc(u.role)}</span>` : esc(u.role)}</td>
         <td data-label="Groups" class="ugrp-cell">${groupCell(u)}</td>
         <td data-label="Region"><select class="search u-reg" title="${esc(u.region || "All UK")}" data-id="${u.id}" aria-label="Region for ${esc(u.username)}">${regionOpts(u.region)}</select></td>
         <td data-label="Status"><div class="st">${u.active ? '<span class="badge on">active</span>' : '<span class="badge off">disabled</span>'}${u.must_change ? '<span class="badge wm" title="They must choose their own password when they next sign in">must set password</span>' : ""}</div></td>
@@ -1156,13 +1160,13 @@ async function loadLive() {
     $("#lb-count").textContent = items.length ? (mine ? `· ${items.length} of ${d.total}` : `· ${d.total}`) : "";
     const un = all.filter((x) => x.status === "unallocated").length, stale = all.filter((x) => x.status !== "started" && daysSince(x.allocated_at) >= STALE_DAYS).length;
     $("#lb-attn").innerHTML = (un ? `<button type="button" class="lb-chip" data-attn="unallocated" title="Tasks nobody has taken yet">${un} unallocated</button>` : "")
-      + (stale ? `<button type="button" class="lb-chip bad" data-attn="stale" title="Tasks still waiting to be started">${stale} waiting ${STALE_DAYS}+ days</button>` : "");
+      + (stale ? `<button type="button" class="lb-chip" data-attn="stale" title="Tasks still waiting to be started">${stale} waiting ${STALE_DAYS}+ days</button>` : "");
     const place = (x) => (x.rocu === "Unplaced" ? "region unknown" : !x.rocu ? "left the feed" : only ? (x.town || x.rocu) : x.town ? `${x.rocu} · ${x.town}` : x.rocu);
     $("#lb-list").innerHTML = items.length ? items.map((x) => {
       const qa = quickAction(x), wait = x.status === "started" ? 0 : daysSince(x.allocated_at), age = wait >= VERY_STALE_DAYS ? "bad" : wait >= STALE_DAYS ? "warn" : "";
-      return `<li class="lb-item${qa ? " has-qa" : ""}"><button type="button" class="lb-tile ${x.status}" data-title="${esc(x.title)}" style="--mk:${safeColour(x.colour)}" title="${esc(x.title + " · " + markerText(x))}">
+      return `<li class="lb-item${qa ? " has-qa" : ""}"><button type="button" class="lb-tile ${x.status}" data-title="${esc(x.title)}" title="${esc(x.title + " · " + markerText(x))}">
         <span class="lb-name">${esc(x.title)}</span>
-        <span class="lb-row"><span class="badge${x.builtin ? " alloc" : ""} mk ${x.status}" style="--mk:${safeColour(x.colour)}">${mkIcon(x)}${esc(mkShort(x.name))}</span>${x.status === "unallocated" ? "" : `<b class="lb-ini">${esc(x.initials)}</b>`}<span class="lb-st">${esc(MK_STATUS[x.status])}</span></span>
+        <span class="lb-row"><span class="badge${x.builtin ? " alloc" : ""} mk ${x.status}">${mkIcon(x)}${esc(mkShort(x.name))}</span>${x.status === "unallocated" ? "" : `<b class="lb-ini">${esc(x.initials)}</b>`}<span class="lb-st">${esc(MK_STATUS[x.status])}</span></span>
         <span class="lb-meta"><span class="lb-pl">${esc(place(x))}</span><span class="lb-ago${age ? " " + age : ""}">${age ? '<b aria-hidden="true">! </b>' : ""}${x.started_at ? "started" : x.status === "unallocated" ? "marked" : "allocated"} ${esc(agoShort(x.started_at || x.allocated_at))}${age ? '<span class="sr-only"> (overdue)</span>' : ""}</span></span></button>
         ${qa ? `<button type="button" class="lb-q" data-q="${qa.q}" data-id="${x.id}" data-title="${esc(x.title)}" title="${esc(qa.tip)}" aria-label="${esc(qa.label + ": " + x.title)}">${qa.label}</button>` : ""}</li>`;
     }).join("")
@@ -1187,6 +1191,18 @@ async function quickAct(btn) {
 $("#lb-attn").addEventListener("click", (e) => { const b = e.target.closest("[data-attn]"); if (b) trOpen({ status: b.dataset.attn, region: !!region && lbOnly() ? region : "" }); });          // the review covers what the banner covers
 $("#lb-mine").addEventListener("change", () => { try { localStorage.setItem("evileye-lb-mine", $("#lb-mine").checked ? "1" : "0"); } catch (e) { /* ignore */ } loadLive(); });
 $("#lb-only").addEventListener("change", () => { try { localStorage.setItem("evileye-lb-region", $("#lb-only").checked ? "1" : "0"); } catch (e) { /* ignore */ } loadLive(); });
+// the Key: what the colours mean
+const lbKey = $("#lb-key"), lbKeyBtn = $("#lb-legend");
+const keyRow = (cls, label, text) => `<div class="lk-row"><span class="badge mk alloc ${cls}">${label}</span><span>${text}</span></div>`;
+lbKey.innerHTML = `<strong>Key</strong>
+  ${keyRow("unallocated", ICON_CROWN + "Unallocated", "<b>Red</b>: marked as a Task, but nobody has taken it yet.")}
+  ${keyRow("allocated", ICON_CROWN + "&ndash; JS", "<b>Orange outline</b>: someone has it (their initials are on the label) and has not started.")}
+  ${keyRow("started", ICON_CROWN + ICON_PLAY + "&ndash; JS", "<b>Orange, with a play icon</b>: in progress.")}
+  ${keyRow("completed", ICON_CROWN + ICON_TICK + "&ndash; JS", "<b>Green, with a tick</b>: completed. The initials stay on the breach in the lists, the pane and the review; this banner shows live tasks only.")}`;
+const lbKeyShut = () => { lbKey.hidden = true; lbKeyBtn.setAttribute("aria-expanded", "false"); };
+lbKeyBtn.addEventListener("click", (e) => { e.stopPropagation(); lbKey.hidden = !lbKey.hidden; lbKeyBtn.setAttribute("aria-expanded", String(!lbKey.hidden)); });
+document.addEventListener("click", (e) => { if (!lbKey.hidden && !lbKey.contains(e.target)) lbKeyShut(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !lbKey.hidden) { lbKeyShut(); lbKeyBtn.focus(); } });
 $("#lb-list").addEventListener("click", async (e) => {
   const q = e.target.closest(".lb-q");
   if (q) { quickAct(q); return; }
@@ -1202,7 +1218,7 @@ const TR_COLS = [["title", "Breach"], ["marker", "Marker"], ["who", "Who"], ["st
 const TR_SORTS = [["status:", "Needs attention first"], ["allocated:desc", "Allocated: newest first"], ["allocated:asc", "Allocated: oldest first"], ["completed:desc", "Completed: newest first"],
   ["took:desc", "Longest time first"], ["took:asc", "Shortest time first"], ["title:asc", "Breach A to Z"], ["marker:asc", "Marker A to Z"], ["who:asc", "Who A to Z"]];
 const TR_CHIPS = [["all", "All"], ["live", "Live"], ["unallocated", "Unallocated"], ["stale", "Waiting 3+ days"], ["waiting", "Waiting"], ["started", "In progress"], ["completed", "Completed"]];
-const TR_ST = { unallocated: ["un", "Unallocated"], allocated: ["wm", "Waiting"], started: ["on", "In progress"], completed: ["src", "Completed"] };
+const TR_ST = { unallocated: ["st unallocated", "Unallocated"], allocated: ["st allocated", "Waiting"], started: ["st started", "In progress"], completed: ["st completed", "Completed"] };
 function secsText(s) {                                  // "5d 2h", "3h 10m", "12m"
   if (s === null || s === undefined) return "";
   s = Math.max(0, Math.round(s / 60));
@@ -1215,7 +1231,7 @@ function fmtShort(iso) {                                // "22 Nov, 12:42" (with
   if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric";
   return d.toLocaleDateString("en-GB", o);
 }
-const trMarker = (x) => `<span class="badge${x.builtin ? " alloc" : ""} mk ${x.status}" style="--mk:${safeColour(x.colour)}">${mkIcon(x)}${esc(mkShort(x.name))}</span>`;
+const trMarker = (x) => `<span class="mkname">${x.builtin ? ICON_CROWN : `<i class="mkdot" style="--mk:${safeColour(x.colour)}" aria-hidden="true"></i>`}${esc(mkShort(x.name))}</span>`;
 const trDate = (iso) => (iso ? `<div>${esc(fmtShort(iso))}</div><div class="meta">${esc(ago(iso))}</div>` : '<span class="meta">&ndash;</span>');
 function trHead() {
   $("#tr-head").innerHTML = `<tr>${TR_COLS.map(([k, label]) => {
@@ -1331,7 +1347,7 @@ $("#tr-rows").addEventListener("click", async (e) => {
 // ------------------------------------------------------------------ settings: markers (admin)
 const MK_PALETTE = ["#e02a52", "#f08a3c", "#e6bf55", "#44c593", "#36c5d6", "#4f9dff", "#7c83ff", "#a98bff", "#ec6dbd", "#94a2b7"];
 let mkSel = "#4f9dff";
-function mkPreview() { const p = $("#mk-preview"); p.style.setProperty("--mk", safeColour(mkSel)); p.innerHTML = `${ICON_PLAY}${esc(mkShort($("#mk-name").value.trim() || "Marker"))} AB`; }
+function mkPreview() { const p = $("#mk-preview"); p.style.setProperty("--mk", safeColour(mkSel)); p.innerHTML = `<i class="mkdot" aria-hidden="true"></i>${ICON_PLAY}${esc(mkShort($("#mk-name").value.trim() || "Marker"))} &ndash; AB`; }
 function mkPickColour(c) {
   mkSel = c.toLowerCase();
   document.querySelectorAll("#mk-swatches input").forEach((r) => { r.checked = r.value === mkSel; });
@@ -1352,11 +1368,11 @@ $("#mkform").addEventListener("submit", (e) => {
   });
 });
 function renderMarkerTypes() {
-  $("#mk-list").innerHTML = MKTYPES.map((t) => `<div class="mkrow${t.active ? "" : " retired"}" data-id="${t.id}" style="--mk:${safeColour(t.colour)}">
-    <input type="color" class="mk-pick" value="${safeColour(t.colour)}" aria-label="Colour for ${esc(t.name)}" title="Change the colour">
-    <div class="mkrow-main"><strong>${esc(t.name)}</strong>${t.builtin ? ' <span class="badge src">built in</span>' : ""}${t.active ? "" : ' <span class="badge off">retired</span>'}
+  $("#mk-list").innerHTML = MKTYPES.map((t) => `<div class="mkrow${t.active ? "" : " retired"}" data-id="${t.id}" style="--mk:${t.builtin ? "var(--border-strong)" : safeColour(t.colour)}">
+    ${t.builtin ? `<span class="mk-crown lg" aria-hidden="true">${ICON_CROWN}</span>` : `<input type="color" class="mk-pick" value="${safeColour(t.colour)}" aria-label="Colour for ${esc(t.name)}" title="Change the colour">`}
+    <div class="mkrow-main"><strong>${esc(t.name)}</strong>${t.builtin ? ' <span class="meta">built in</span>' : ""}${t.active ? "" : ' <span class="badge off">retired</span>'}
       <span class="meta">${t.live} live · ${t.total} in total</span></div>
-    <span class="badge mk started" style="--mk:${safeColour(t.colour)}" aria-hidden="true">${mkIcon({ builtin: t.builtin, status: "started" })}${esc(t.name.length > 12 ? t.name.slice(0, 11) + "…" : t.name)} AB</span>
+    <span class="badge mk started" aria-hidden="true">${mkIcon({ builtin: t.builtin, status: "started" })}${t.builtin ? "" : esc(mkShort(t.name)) + " "}&ndash; AB</span>
     <div class="mkrow-a"><button type="button" class="more" data-mkt="rename" data-id="${t.id}">Rename</button>${t.builtin ? "" : `<button type="button" class="more" data-mkt="${t.active ? "retire" : "use"}" data-id="${t.id}">${t.active ? "Retire" : "Use again"}</button><button type="button" class="more danger" data-mkt="delete" data-id="${t.id}" aria-label="Delete the marker ${esc(t.name)}">Delete</button>`}</div></div>`).join("");
 }
 async function loadSettings() { await loadMarkerTypes(); renderMarkerTypes(); loadEmailAlerts(); loadManualBreaches(); }
@@ -1780,8 +1796,8 @@ function renderObIcons() {
     ]],
     ["On each breach", [
       [`<span class="ob-ibtn">${ICON_FLAG}</span>`, "Flag or allocate", "Mark a breach as a false positive (not in this region, or not in the UK), or put your initials on it to show you are working on it."],
-      [`<span class="badge alloc">${ICON_CROWN}AB</span>`, "Task badge", "Someone has the Task on this breach and is working on it. The letters are their initials."],
-      [`<span class="badge fp">false positive</span>`, "False positive", "A user flagged it as not belonging here, so it has moved out of the lists. It can be undone."],
+      [`<span class="badge mk alloc started">${ICON_CROWN}${ICON_PLAY}&ndash; AB</span>`, "Task label", "The Task on this breach: red when nobody has it yet, orange when someone has it (an outline) or is working on it (a play icon), green with a tick when it is completed. The letters are their initials and stay on it."],
+      [`<span class="badge fp">${ICON_FLAG_S}false positive</span>`, "False positive", "A user flagged it as not belonging here, so it has moved out of the lists. It can be undone."],
       [`<span class="badge new">NEW</span>`, "New", "First seen since your last visit."],
       [`<span class="ob-arrow" aria-hidden="true">\u2197</span>`, "Outside link", "Opens another website in a new tab, such as a news story or Companies House."],
       [`<span class="ob-copy" aria-hidden="true">copy</span>`, "Copy", "Copies a dark web (leak-site) address to your clipboard. This dashboard never opens those addresses."],
@@ -1912,7 +1928,7 @@ function gsRow(kind, it, toks, i) {
   let title, sub, tags = "";
   if (kind === "breach") {
     title = it.title; sub = [it.group, it.sector, gsWhere(it), ago(it.seen)].filter(Boolean).join(" · ");
-    tags = (it.new ? '<span class="badge new">NEW</span>' : "") + (it.fp ? '<span class="badge fp">false positive</span>' : "") + (it.alloc ? `<span class="badge alloc">${ICON_CROWN}${esc(it.alloc)}</span>` : "")
+    tags = (it.new ? '<span class="badge new">NEW</span>' : "") + (it.fp ? `<span class="badge fp">${ICON_FLAG_S}false positive</span>` : "") + [...(it.markers || [])].sort((a, b) => MK_RANK[a.status] - MK_RANK[b.status]).map(mkBadge).join("")
       + (it.via ? '<span class="gs-via">in description</span>' : "");
   } else if (kind === "gang") {
     title = it.name; sub = `${it.altname ? "also known as " + it.altname + " · " : ""}${it.uk_victims} UK victim${it.uk_victims === 1 ? "" : "s"} on record`;

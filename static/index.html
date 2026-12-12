@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="EvilEye">
   <script src="/static/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/static/style.css?v=116">
+  <link rel="stylesheet" href="/static/style.css?v=121">
 </head>
 <body>
   <header class="topbar">
@@ -132,7 +132,7 @@
         <input id="vq" class="search" type="search" placeholder="Search victim, town, website, group&hellip; (press /)">
         <select id="vgroup" class="search" aria-label="Filter by gang"><option value="">All groups</option></select>
         <select id="vsector" class="search" aria-label="Filter by sector"><option value="">All sectors</option></select>
-        <select id="vmark" class="search" aria-label="Show" hidden><option value="">All victims</option><option value="unplaced">Needs a region</option><option value="alloc">Allocated</option><option value="mine">Allocated to me</option><option value="flagged">False positives</option></select>
+        <select id="vmark" class="search" aria-label="Show" hidden><option value="">All victims</option><option value="unplaced">Needs a region</option><option value="alloc">Allocated</option><option value="mine">Allocated to me</option><option value="done">Completed</option><option value="flagged">False positives</option></select>
         <label class="chk" id="vnew-wrap" hidden><input type="checkbox" id="vnew"> <span id="vnew-label">New since your last visit</span></label>
         <button id="vrefresh" class="btn">Refresh</button>
         <a id="vcsv" class="more" href="/api/victims.csv" title="Download the current list as CSV">Export CSV</a>

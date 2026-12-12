@@ -2638,6 +2638,8 @@ def _filter_victims():
         items = [v for v in STATE["victims"] if v["rocu"] == "Unplaced"]
     elif mark == "alloc":
         items = [v for v in items if _live_markers(v["key"])]
+    elif mark == "done":                     # breaches whose Task (or any marker) has been completed: the initials stay on them
+        items = [v for v in items if any(m["completed_at"] for m in MARKERS.get(v["key"], []))]
     elif mark == "mine":
         u = current_user()
         ini = u.get("initials") or ""
@@ -2803,7 +2805,8 @@ def api_search():
         breaches.append({"title": v["post_title"], "group": v.get("group") or "", "sector": v.get("activity") or "", "rocu": v["rocu"],
                          "town": v.get("town") or "", "force": v.get("force_name") or "", "seen": v.get("seen") or "",
                          "new": bool(prev and t and t > prev), "fp": bool(fl and fl.get("applied")),
-                         "alloc": (ALLOC.get(v["key"]) or {}).get("initials", ""), "via": "description" if weak else ""})
+                         "alloc": (ALLOC.get(v["key"]) or {}).get("initials", ""), "markers": [_marker_view(m) for m in MARKERS.get(v["key"], [])],
+                         "via": "description" if weak else ""})
 
     grows = [(g, [_f(g.get("name"), 30, 22), _f(g.get("altname"), 26, 20), _f(g.get("description"), 3, 0)]) for g in STATE["gangs"]]
     ghits = sorted(_search_rank(q, grows), key=lambda r: (-r[0], (r[1].get("name") or "").lower()))
