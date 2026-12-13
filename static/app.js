@@ -186,6 +186,15 @@ const regionName = (v) => (v.rocu === "Unplaced" ? "region unknown" : v.rocu ===
 const whereText = (v, withRegion) => { const town = v.town && placed(v) ? v.town : ""; return withRegion ? [town, regionName(v)].filter(Boolean).join(", ") : (town || (placed(v) ? "" : regionName(v))); };
 const flagBtn = (ref, v) => (ME && ME.database
   ? `<button type="button" class="flagbtn${liveMarkers(v).length || (v.flag && v.flag.applied) ? " on" : ""}" data-flag="${ref}" aria-label="Flag or allocate ${esc(v.post_title || v.title)}" title="Flag or allocate">${ICON_FLAG}</button>` : "");
+// The right-hand side of a list row. Once somebody has the Task (allocated, in progress or completed) the flag has little use, so the row says what state it is in, in words and
+// in the state's colour. A breach nobody has taken (no task, or a task waiting for a person) keeps the flag, because that is how it is taken, and so does a false positive.
+const statusMarker = (v) => {
+  if (v.flag && v.flag.applied) return null;
+  const m = [...(v.markers || [])].sort((a, b) => MK_RANK[a.status] - MK_RANK[b.status])[0];          // the one that needs a person first, as on the labels
+  return m && m.status !== "unallocated" ? m : null;
+};
+const statusWord = (m) => `<span class="tk-st ${m.status}" title="${esc(markerText(m))}">${MK_STATUS[m.status]}</span>`;
+const rowSide = (v, ref) => { const m = statusMarker(v); return m ? statusWord(m) : flagBtn(ref, v); };
 let MKTYPES = [];
 async function loadMarkerTypes() { try { MKTYPES = (await api("/api/marker-types")).types; } catch (e) { /* the dialog falls back to Task only */ } }
 let tkItems = { uk: [], reg: [] }, drawerVictim = null;            // what each flag button refers to
@@ -204,8 +213,8 @@ function siteHref(site) {
 function tickerItem(x, showRegion, fresh, list, i) {
   const meta = [gangName(x.group), esc(sectorShort(x.sector)), esc(whereText(x, showRegion)), ago(x.seen)].filter(Boolean).join(" · ");          // gang, sector, place and age: words, not boxes
   const name = `<span class="tk-name">${esc(x.title)}</span>`;          // opens the breach summary; the company's site is linked from there
-  const mk = marks(x), fb = flagBtn(`tk:${list}:${i}`, x);
-  return `<li class="tk-open${fresh ? " fresh" : ""}" data-ti="${list}:${i}" tabindex="0"><div class="tk-main"><div class="tk-title">${name}${x.new ? ' <span class="badge new">NEW</span>' : ""}${mk ? " " + mk : ""}</div><div class="meta">${meta}</div></div>${fb ? `<div class="tk-side">${fb}</div>` : ""}</li>`;
+  const mk = marks(x), side = rowSide(x, `tk:${list}:${i}`);
+  return `<li class="tk-open${fresh ? " fresh" : ""}" data-ti="${list}:${i}" tabindex="0"><div class="tk-main"><div class="tk-title">${name}${x.new ? ' <span class="badge new">NEW</span>' : ""}${mk ? " " + mk : ""}</div><div class="meta">${meta}</div></div>${side ? `<div class="tk-side">${side}</div>` : ""}</li>`;
 }
 function tickerFoot(which) {
   const s = TK[which], foot = $("#tkf-" + which), shown = Math.min(s.n, s.total), expanded = s.n > TK_FIRST;
@@ -454,7 +463,7 @@ async function loadVictims() {
           <td>${esc(v.activity || "—")}</td>
           <td>${fmtDate(v.seen || v.discovered)}</td>
           <td>${regionCell(v)}</td>
-          <td class="r">${flagBtn("vt:" + i, v)}</td>
+          <td class="r">${rowSide(v, "vt:" + i)}</td>
         </tr>`).join("") : '<tr><td colspan="6" class="ldr">no matches</td></tr>';
     $("#vpager").innerHTML = d.total ? `<span>Showing ${vm.page * PAGE + 1}–${vm.page * PAGE + d.items.length} of ${d.total}</span>
       <span class="btns"><button class="more" type="button" id="vprev" ${vm.page === 0 ? "disabled" : ""}>Previous</button>

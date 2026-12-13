@@ -183,14 +183,16 @@ user's preference, which drives the "Latest in <region>" ticker. Alerts & News a
 
 **Latest UK incidents / Latest in <region>** show the five newest victims each. **View more** expands a list to 25, then
 **Show 25 more** adds 25 at a time (a height-capped, scrollable list; **Show fewer** collapses it). Each entry shows the
-group, sector and age on the left and the victim's area (town or district, when known) in a box on the right. Click an entry
-(its name included) to open the breach details, where the company's own website is linked as "Original site". Entries carry no
+group, sector, town and age on the left; on the right is the flag button or, once somebody has taken the breach's task, that task's state in words (see
+*Flags, tasks and markers*). Click an entry (its name included) to open the breach details, where the company's own website is linked as "Original site". Entries carry no
 outside links of their own. `/api/ticker?uk=N&reg=N` returns up to 1,500 per list.
 
 ## Flags, tasks and markers
 The breach pane has a **Flags and tasks** card under Breach details and above Region: any false-positive flag and every task or marker with its status, initials and dates, and a **Flag or allocate** button that opens the dialog. In the dialog the false-positive section is behind a **False positive…** button, so it only opens when you mean to deal with it.
 
-Every victim (in the Overview tickers, the UK Victims table and the details drawer) has a flag button. Any signed-in user can:
+Every victim (in the Overview tickers, the UK Victims table and the details drawer) has a flag button, with one exception in the two lists: once somebody has taken a breach's
+task (allocated, in progress or completed) the flag has little use, so the row says that state in words where the flag would be, and the breach pane's **Flag or allocate**
+button is still there. Any signed-in user can:
 
 - **Flag a false positive**, as either **Not in <its region>** (a UK victim that is not in that region) or **Not in the UK**,
   with an optional note. The victim leaves that region (or the UK) for everyone straight away: it shows as "region unknown"
@@ -267,8 +269,12 @@ better. The live banner and its Key show live tasks only; every other list shows
 *Allocated to me*, *Completed* (any finished marker) and *False positives* (the last also finds victims flagged out of the selected region, so they can be reviewed or undone).
 
 **Calm rows.** In a list row the label is the only boxed thing. The gang (in bold), sector, town, region and age are plain words in one grey line; **NEW** is a small blue
-label (red now only ever means "nobody has it"); a false positive is a quiet grey label with a flag icon. The flag button is the only control on the right, shaded when something
-live is on the breach. On a phone every filter box on a tab is the same width, one to a line, and Refresh and Export CSV sit side by side.
+label (red now only ever means "nobody has it"); a false positive is a quiet grey label with a flag icon. **The right-hand end of a row** (both Latest lists and the last column of
+the UK Victims table) is either the state of the task in words, **Allocated**, **In progress** (both orange) or **Completed** (green), with no box, or the flag button. The words
+replace the flag once somebody has the task, so it tells you where each breach stands at a glance; with several markers on a breach it gives the one that needs a person first, as the
+labels are ordered. The flag button stays where it is still how you act: a breach with no task, a task nobody has taken (shaded, with its red label) and a false positive
+(shaded too, so it can be undone). The words are plain text, not a button: click the row, as anywhere, to open the breach. On a phone every filter box on a tab is the same width, one
+to a line, and Refresh and Export CSV sit side by side.
 
 The other tabs follow the same rule: a box means a status, everything else is words. A Dark Web News item is one grey line (source, how long ago, up to three topics, then
 any gangs named in bold) with a **UK** tag at the end when it mentions the UK. A Gang Catalog card shows the name, "also known as" the other name, the description and the
