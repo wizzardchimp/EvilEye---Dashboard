@@ -186,6 +186,15 @@ const regionName = (v) => (v.rocu === "Unplaced" ? "region unknown" : v.rocu ===
 const whereText = (v, withRegion) => { const town = v.town && placed(v) ? v.town : ""; return withRegion ? [town, regionName(v)].filter(Boolean).join(", ") : (town || (placed(v) ? "" : regionName(v))); };
 const flagBtn = (ref, v) => (ME && ME.database
   ? `<button type="button" class="flagbtn${liveMarkers(v).length || (v.flag && v.flag.applied) ? " on" : ""}" data-flag="${ref}" aria-label="Flag or allocate ${esc(v.post_title || v.title)}" title="Flag or allocate">${ICON_FLAG}</button>` : "");
+// The right-hand side of a list row. Once somebody has the Task (allocated, in progress or completed) the flag has little use, so the row says what state it is in, in words and
+// in the state's colour. A breach nobody has taken (no task, or a task waiting for a person) keeps the flag, because that is how it is taken, and so does a false positive.
+const statusMarker = (v) => {
+  if (v.flag && v.flag.applied) return null;
+  const m = [...(v.markers || [])].sort((a, b) => MK_RANK[a.status] - MK_RANK[b.status])[0];          // the one that needs a person first, as on the labels
+  return m && m.status !== "unallocated" ? m : null;
+};
+const statusWord = (m) => `<span class="tk-st ${m.status}" title="${esc(markerText(m))}">${MK_STATUS[m.status]}</span>`;
+const rowSide = (v, ref) => { const m = statusMarker(v); return m ? statusWord(m) : flagBtn(ref, v); };
 let MKTYPES = [];
 async function loadMarkerTypes() { try { MKTYPES = (await api("/api/marker-types")).types; } catch (e) { /* the dialog falls back to Task only */ } }
 let tkItems = { uk: [], reg: [] }, drawerVictim = null;            // what each flag button refers to
@@ -204,8 +213,10 @@ function siteHref(site) {
 function tickerItem(x, showRegion, fresh, list, i) {
   const meta = [gangName(x.group), esc(sectorShort(x.sector)), esc(whereText(x, showRegion)), ago(x.seen)].filter(Boolean).join(" · ");          // gang, sector, place and age: words, not boxes
   const name = `<span class="tk-name">${esc(x.title)}</span>`;          // opens the breach summary; the company's site is linked from there
-  const mk = marks(x), fb = flagBtn(`tk:${list}:${i}`, x);
-  return `<li class="tk-open${fresh ? " fresh" : ""}" data-ti="${list}:${i}" tabindex="0"><div class="tk-main"><div class="tk-title">${name}${x.new ? ' <span class="badge new">NEW</span>' : ""}${mk ? " " + mk : ""}</div><div class="meta">${meta}</div></div>${fb ? `<div class="tk-side">${fb}</div>` : ""}</li>`;
+  const mk = marks(x), taken = statusMarker(x), flag = taken ? "" : flagBtn(`tk:${list}:${i}`, x);
+  // somebody has the task: its state in words on the right, with the labels (and their initials) under it; otherwise the labels stay beside the name and the flag is on the right
+  const right = taken ? `<div class="tk-side tk-taken">${statusWord(taken)}${mk ? `<span class="tk-marks">${mk}</span>` : ""}</div>` : flag ? `<div class="tk-side">${flag}</div>` : "";
+  return `<li class="tk-open${fresh ? " fresh" : ""}" data-ti="${list}:${i}" tabindex="0"><div class="tk-main"><div class="tk-title">${name}${x.new ? ' <span class="badge new">NEW</span>' : ""}${!taken && mk ? " " + mk : ""}</div><div class="meta">${meta}</div></div>${right}</li>`;
 }
 function tickerFoot(which) {
   const s = TK[which], foot = $("#tkf-" + which), shown = Math.min(s.n, s.total), expanded = s.n > TK_FIRST;
@@ -454,7 +465,7 @@ async function loadVictims() {
           <td>${esc(v.activity || "—")}</td>
           <td>${fmtDate(v.seen || v.discovered)}</td>
           <td>${regionCell(v)}</td>
-          <td class="r">${flagBtn("vt:" + i, v)}</td>
+          <td class="r">${rowSide(v, "vt:" + i)}</td>
         </tr>`).join("") : '<tr><td colspan="6" class="ldr">no matches</td></tr>';
     $("#vpager").innerHTML = d.total ? `<span>Showing ${vm.page * PAGE + 1}–${vm.page * PAGE + d.items.length} of ${d.total}</span>
       <span class="btns"><button class="more" type="button" id="vprev" ${vm.page === 0 ? "disabled" : ""}>Previous</button>
@@ -1826,7 +1837,7 @@ function renderObIcons() {
       [live('a[href="/logout"]'), "Sign out", "Ends your session. Always do this on a shared computer."],
     ]],
     ["On each breach", [
-      [`<span class="ob-ibtn">${ICON_FLAG}</span>`, "Flag or allocate", "Mark a breach as a false positive (not in this region, or not in the UK), or put your initials on it to show you are working on it."],
+      [`<span class="ob-ibtn">${ICON_FLAG}</span>`, "Flag or allocate", "Mark a breach as a false positive (not in this region, or not in the UK), or put your initials on it to show you are working on it. Once somebody has the task, the row says Allocated, In progress or Completed in words instead; open the breach to change it."],
       [`<span class="badge mk alloc started">${ICON_CROWN}${ICON_PLAY}&ndash; AB</span>`, "Task label", "The Task on this breach: red when nobody has it yet, orange when someone has it (an outline) or is working on it (a play icon), green with a tick when it is completed. The letters are their initials and stay on it."],
       [`<span class="badge fp">${ICON_FLAG_S}false positive</span>`, "False positive", "A user flagged it as not belonging here, so it has moved out of the lists. It can be undone."],
       [`<span class="badge new">NEW</span>`, "New", "First seen since your last visit."],

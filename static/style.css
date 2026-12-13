@@ -600,6 +600,11 @@ select.search { flex: 0 1 210px; }
 .badge.fp { display: inline-flex; align-items: center; gap: 4px; background: transparent; color: var(--text-2); border-color: var(--border-strong); }
 .badge.fp svg { width: 11px; height: 11px; flex: none; }
 .tk-side { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; max-width: 56%; }
+/* where the flag button would be, a breach whose task somebody has taken says what state it is in: coloured words, no box (orange: allocated or in progress; green: completed) */
+.tk-st { --st-t: var(--orange-text); color: var(--st-t); font-size: calc(12.5px * var(--fs)); font-weight: 600; line-height: 1.5; padding-top: 2.5px; white-space: nowrap; }
+.tk-st.completed { --st-t: var(--good-text); }
+.tk-side.tk-taken { flex-direction: column; align-items: flex-end; gap: 3px; max-width: 50%; text-align: right; }          /* the state, and under it who has it */
+.tk-marks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; }
 .table td.r, .table th.r { text-align: right; white-space: nowrap; }
 .dr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dr-actions .more { display: inline-flex; align-items: center; gap: 6px; }
