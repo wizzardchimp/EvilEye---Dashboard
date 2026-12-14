@@ -684,7 +684,11 @@ select.search { flex: 0 1 210px; }
 .dsec .br-src li + li { border-top: 1px solid var(--border); padding-top: 12px; }
 .dsec .br-cofoot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 @media (max-width: 640px) {
-  .drawer-head { padding: 16px 14px 12px; }
+  /* the tools (previous, position, next, link, close) are a fixed 260px, so beside them the title was left with a sliver: on a phone they get a row of their own and the title the full width below */
+  .drawer-head { padding: 12px 14px 12px; flex-wrap: wrap; gap: 10px; }
+  .drawer-head h2 { flex: 1 1 100%; min-width: 0; }
+  .drawer-head .dr-tools { order: -1; flex: 1 1 100%; justify-content: flex-end; }          /* (the longer selector beats the plain .dr-tools rule further down) */
+  .drawer-head .dr-nav { margin-right: auto; }
   .drawer-body { padding: 12px 12px 30px; gap: 14px; }
   .dsec-h { padding: 10px 14px; }
   .dsec-b { padding: 14px; }
